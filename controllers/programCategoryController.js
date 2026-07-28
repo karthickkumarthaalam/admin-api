@@ -15,7 +15,14 @@ exports.createProgramCategory = async (req, res) => {
   const mobileImage = req.files?.["mobile_image"]?.[0] || null;
 
   try {
-    const { category, start_time, end_time, country, description } = req.body;
+    const {
+      category,
+      start_time,
+      end_time,
+      country,
+      description,
+      background_color,
+    } = req.body;
 
     if (!category || !start_time || !end_time) {
       return res.status(400).json({
@@ -53,6 +60,7 @@ exports.createProgramCategory = async (req, res) => {
       image_url,
       mobile_image_url,
       status: "in-active",
+      background_color,
     });
 
     // AUDIT
@@ -221,7 +229,14 @@ exports.updateProgramCategory = async (req, res) => {
 
   try {
     const { id } = req.params;
-    const { category, start_time, end_time, country, description } = req.body;
+    const {
+      category,
+      start_time,
+      end_time,
+      country,
+      description,
+      background_color,
+    } = req.body;
 
     const programCategory = await ProgramCategory.findByPk(id);
 
@@ -287,6 +302,8 @@ exports.updateProgramCategory = async (req, res) => {
     programCategory.end_time = end_time || programCategory.end_time;
     programCategory.country = country || programCategory.country;
     programCategory.description = description ?? programCategory.description;
+    programCategory.background_color =
+      background_color ?? programCategory.background_color;
 
     await programCategory.save();
 

@@ -40,6 +40,10 @@ module.exports = (sequelize, DataTypes) => {
         type: DataTypes.STRING,
         allowNull: true,
       },
+      background_color: {
+        type: DataTypes.STRING(12),
+        allowNull: true,
+      },
     },
     {
       tableName: "program_category",
