@@ -121,4 +121,6 @@ router.use("/crew-merchant", require("./crewMerchantRoutes"));
 router.use("/crew-permissions", require("./crewModuleRoutes"));
 router.use("/crew-management-document", require("./crewMDocumentRoutes"));
 
+router.use("/home-page", require("./homePageRoutes"));
+
 module.exports = router;
