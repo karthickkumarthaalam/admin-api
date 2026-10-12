@@ -1,9 +1,10 @@
 const express = require("express");
 const router = express.Router();
 const eventEnquiryController = require("../controllers/eventEnquiryController");
+const { enquirySubmission } = require("../middlewares/rateLimiters");
 
 // 🔹 Public
-router.post("/", eventEnquiryController.createEnquiry);
+router.post("/", enquirySubmission, eventEnquiryController.createEnquiry);
 
 // 🔹 Admin
 router.get("/enquiry/:event_id", eventEnquiryController.getAllEnquiries);

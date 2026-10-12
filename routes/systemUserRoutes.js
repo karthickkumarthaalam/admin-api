@@ -11,7 +11,7 @@ router.post(
     mode: "fields",
     fieldsConfig: [{ name: "profile_image", maxCount: 1 }],
   }),
-  systemUsersController.createSystemUser
+  systemUsersController.createSystemUser,
 );
 
 router.patch(
@@ -20,7 +20,7 @@ router.patch(
     mode: "fields",
     fieldsConfig: [{ name: "profile_image", maxCount: 1 }],
   }),
-  systemUsersController.updateSystemUser
+  systemUsersController.updateSystemUser,
 );
 
 router.patch("/:id/status", systemUsersController.updateSystemUserStatus);
@@ -28,7 +28,7 @@ router.delete("/:id", systemUsersController.deleteSystemUser);
 router.get("/", systemUsersController.getAllSystemUsers);
 router.get(
   "/:user_id/user-details",
-  systemUsersController.getSystemUserByUserId
+  systemUsersController.getSystemUserByUserId,
 );
 router.get("/:id", systemUsersController.getSystemUserById);
 

@@ -464,6 +464,1573 @@ const sendCrewOtpEmail = async (toEmail, otp) => {
   });
 };
 
+const sendDonationReceiptEmail = async ({
+  toEmail,
+  donorName,
+  referenceNumber,
+  amount,
+  currency,
+  paymentMethod,
+  donationDate,
+}) => {
+  const htmlContent = emailLayout(`
+    <h2 style="margin:0 0 16px;color:#111111;">
+      ❤️ Thank You for Supporting Thaalam
+    </h2>
+
+    <p style="font-size:15px;line-height:26px;color:#444;">
+      Dear <strong>${donorName}</strong>,
+    </p>
+
+    <p style="font-size:15px;line-height:26px;color:#444;">
+      Thank you for your generous contribution to <strong>Thaalam</strong>.
+    </p>
+
+    <p style="font-size:15px;line-height:26px;color:#444;">
+      Your support helps us preserve Tamil language, culture, music, and
+      community initiatives while connecting Tamils across Switzerland and
+      around the world.
+    </p>
+
+    <p style="font-size:15px;line-height:26px;color:#444;">
+      Every donation, regardless of its size, makes a meaningful impact.
+      We sincerely appreciate your generosity.
+    </p>
+
+    <div
+      style="
+        margin:30px 0;
+        border:1px solid #eeeeee;
+        border-radius:10px;
+        overflow:hidden;
+      "
+    >
+
+      <div
+        style="
+          background:#cc0000;
+          color:#ffffff;
+          padding:14px 20px;
+          font-size:16px;
+          font-weight:bold;
+        "
+      >
+        Donation Summary
+      </div>
+
+      <table
+        width="100%"
+        cellpadding="0"
+        cellspacing="0"
+        style="border-collapse:collapse;background:#ffffff;"
+      >
+
+        <tr>
+          <td
+            style="
+              padding:14px 20px;
+              border-bottom:1px solid #f1f1f1;
+              color:#666;
+            "
+          >
+            Donation Reference
+          </td>
+
+          <td
+            align="right"
+            style="
+              padding:14px 20px;
+              border-bottom:1px solid #f1f1f1;
+              font-weight:600;
+              color:#111;
+            "
+          >
+            ${referenceNumber}
+          </td>
+        </tr>
+
+        <tr>
+          <td
+            style="
+              padding:14px 20px;
+              border-bottom:1px solid #f1f1f1;
+              color:#666;
+            "
+          >
+            Donation Amount
+          </td>
+
+          <td
+            align="right"
+            style="
+              padding:14px 20px;
+              border-bottom:1px solid #f1f1f1;
+              font-weight:bold;
+              font-size:18px;
+              color:#cc0000;
+            "
+          >
+            ${currency} ${amount}
+          </td>
+        </tr>
+
+        <tr>
+          <td
+            style="
+              padding:14px 20px;
+              border-bottom:1px solid #f1f1f1;
+              color:#666;
+            "
+          >
+            Payment Method
+          </td>
+
+          <td
+            align="right"
+            style="
+              padding:14px 20px;
+              border-bottom:1px solid #f1f1f1;
+              text-transform:capitalize;
+              font-weight:600;
+            "
+          >
+            ${paymentMethod}
+          </td>
+        </tr>
+
+        <tr>
+          <td
+            style="
+              padding:14px 20px;
+              color:#666;
+            "
+          >
+            Donation Date
+          </td>
+
+          <td
+            align="right"
+            style="
+              padding:14px 20px;
+              font-weight:600;
+            "
+          >
+            ${donationDate}
+          </td>
+        </tr>
+
+      </table>
+    </div>
+
+    <div style="text-align:center;margin:35px 0;">
+      <a
+        href="https://thaalam.ch"
+        style="
+          display:inline-block;
+          background:#cc0000;
+          color:#ffffff;
+          text-decoration:none;
+          padding:14px 30px;
+          border-radius:8px;
+          font-weight:bold;
+          font-size:15px;
+        "
+      >
+        Visit Thaalam
+      </a>
+    </div>
+    <p
+      style="
+        margin-top:30px;
+        font-size:15px;
+        color:#444;
+        line-height:26px;
+      "
+    >
+      Thank you once again for standing with Thaalam.
+    </p>
+
+    <p
+      style="
+        margin-top:25px;
+        color:#444;
+      "
+    >
+      Warm regards,<br/>
+      <strong>Thaalam Media GmbH</strong><br/>
+      
+    </p>
+  `);
+
+  return await sendEmail({
+    toEmail,
+    subject: "❤️ Thank You for Supporting Thaalam",
+    htmlContent,
+    attachments: [logoAttachment],
+  });
+};
+
+const sendMonthlySubscriptionActivatedEmail = async ({
+  toEmail,
+  donorName,
+  amount,
+  currency,
+  paymentMethod,
+  subscriptionId,
+  nextBillingDate,
+}) => {
+  const htmlContent = emailLayout(`
+    <h2 style="margin:0 0 16px;color:#111111;">
+      🎉 Welcome to the Thaalam Family
+    </h2>
+
+    <p style="font-size:15px;line-height:26px;color:#444;">
+      Dear <strong>${donorName}</strong>,
+    </p>
+
+    <p style="font-size:15px;line-height:26px;color:#444;">
+      Thank you for becoming a <strong>Monthly Supporter</strong> of Thaalam.
+    </p>
+
+    <p style="font-size:15px;line-height:26px;color:#444;">
+      Your recurring contribution allows us to preserve Tamil language,
+      culture, music, community events, and meaningful initiatives for Tamils
+      living across Switzerland and around the world.
+    </p>
+
+    <p style="font-size:15px;line-height:26px;color:#444;">
+      Your generosity helps us continue our mission every single month.
+      We are grateful to have you with us.
+    </p>
+
+    <div
+      style="
+        margin:30px 0;
+        border:1px solid #eeeeee;
+        border-radius:10px;
+        overflow:hidden;
+      "
+    >
+
+      <div
+        style="
+          background:#cc0000;
+          color:#ffffff;
+          padding:14px 20px;
+          font-size:16px;
+          font-weight:bold;
+        "
+      >
+        Subscription Details
+      </div>
+
+      <table
+        width="100%"
+        cellpadding="0"
+        cellspacing="0"
+        style="border-collapse:collapse;background:#ffffff;"
+      >
+
+        <tr>
+          <td style="padding:14px 20px;border-bottom:1px solid #f1f1f1;color:#666;">
+            Monthly Donation
+          </td>
+
+          <td
+            align="right"
+            style="
+              padding:14px 20px;
+              border-bottom:1px solid #f1f1f1;
+              font-size:18px;
+              font-weight:bold;
+              color:#cc0000;
+            "
+          >
+            ${currency} ${amount}
+          </td>
+        </tr>
+
+        <tr>
+          <td style="padding:14px 20px;border-bottom:1px solid #f1f1f1;color:#666;">
+            Payment Method
+          </td>
+
+          <td
+            align="right"
+            style="
+              padding:14px 20px;
+              border-bottom:1px solid #f1f1f1;
+              text-transform:capitalize;
+              font-weight:600;
+            "
+          >
+            ${paymentMethod}
+          </td>
+        </tr>
+
+        <tr>
+          <td style="padding:14px 20px;border-bottom:1px solid #f1f1f1;color:#666;">
+            Next Billing Date
+          </td>
+
+          <td
+            align="right"
+            style="
+              padding:14px 20px;
+              border-bottom:1px solid #f1f1f1;
+              font-weight:600;
+            "
+          >
+            ${nextBillingDate}
+          </td>
+        </tr>
+
+        <tr>
+          <td style="padding:14px 20px;color:#666;">
+            Subscription ID
+          </td>
+
+          <td
+            align="right"
+            style="
+              padding:14px 20px;
+              font-weight:600;
+              font-size:13px;
+            "
+          >
+            ${subscriptionId}
+          </td>
+        </tr>
+
+      </table>
+
+    </div>
+
+    <div style="text-align:center;margin:35px 0;">
+      <a
+        href="https://thaalam.ch"
+        style="
+          display:inline-block;
+          background:#cc0000;
+          color:#ffffff;
+          text-decoration:none;
+          padding:14px 30px;
+          border-radius:8px;
+          font-weight:bold;
+          font-size:15px;
+        "
+      >
+        Visit Thaalam
+      </a>
+    </div>
+
+    <p
+      style="
+        margin-top:30px;
+        color:#444;
+        font-size:15px;
+        line-height:26px;
+      "
+    >
+      We look forward to continuing this journey together.
+    </p>
+
+    <p style="margin-top:24px;color:#444;">
+      Warm regards,<br/>
+      <strong>Thaalam Media GmbH</strong><br/>
+      
+    </p>
+  `);
+
+  return await sendEmail({
+    toEmail,
+    subject: "🎉 Welcome as a Monthly Supporter of Thaalam",
+    htmlContent,
+    attachments: [logoAttachment],
+  });
+};
+
+const sendMonthlyRenewalEmail = async ({
+  toEmail,
+  donorName,
+  amount,
+  currency,
+  paymentMethod,
+  paymentDate,
+  invoiceId,
+  nextBillingDate,
+}) => {
+  const htmlContent = emailLayout(`
+    <h2 style="margin:0 0 16px;color:#111111;">
+      💳 Monthly Donation Received
+    </h2>
+
+    <p style="font-size:15px;line-height:26px;color:#444;">
+      Dear <strong>${donorName}</strong>,
+    </p>
+
+    <p style="font-size:15px;line-height:26px;color:#444;">
+      Thank you for your continued support of <strong>Thaalam</strong>.
+    </p>
+
+    <p style="font-size:15px;line-height:26px;color:#444;">
+      We've successfully received your monthly contribution. Your generosity
+      allows us to continue preserving Tamil language, culture, music,
+      community initiatives, and meaningful programs for Tamils across
+      Switzerland and around the world.
+    </p>
+
+    <p style="font-size:15px;line-height:26px;color:#444;">
+      Your ongoing support makes everything we do possible, and we sincerely
+      appreciate your trust in our mission.
+    </p>
+
+    <div
+      style="
+        margin:30px 0;
+        border:1px solid #eeeeee;
+        border-radius:10px;
+        overflow:hidden;
+      "
+    >
+
+      <div
+        style="
+          background:#cc0000;
+          color:#ffffff;
+          padding:14px 20px;
+          font-size:16px;
+          font-weight:bold;
+        "
+      >
+        Payment Summary
+      </div>
+
+      <table
+        width="100%"
+        cellpadding="0"
+        cellspacing="0"
+        style="border-collapse:collapse;background:#ffffff;"
+      >
+
+        <tr>
+          <td
+            style="
+              padding:14px 20px;
+              border-bottom:1px solid #f1f1f1;
+              color:#666;
+            "
+          >
+            Donation Amount
+          </td>
+
+          <td
+            align="right"
+            style="
+              padding:14px 20px;
+              border-bottom:1px solid #f1f1f1;
+              font-size:18px;
+              font-weight:bold;
+              color:#cc0000;
+            "
+          >
+            ${currency} ${amount}
+          </td>
+        </tr>
+
+        <tr>
+          <td
+            style="
+              padding:14px 20px;
+              border-bottom:1px solid #f1f1f1;
+              color:#666;
+            "
+          >
+            Payment Method
+          </td>
+
+          <td
+            align="right"
+            style="
+              padding:14px 20px;
+              border-bottom:1px solid #f1f1f1;
+              text-transform:capitalize;
+              font-weight:600;
+            "
+          >
+            ${paymentMethod}
+          </td>
+        </tr>
+
+        <tr>
+          <td
+            style="
+              padding:14px 20px;
+              border-bottom:1px solid #f1f1f1;
+              color:#666;
+            "
+          >
+            Payment Date
+          </td>
+
+          <td
+            align="right"
+            style="
+              padding:14px 20px;
+              border-bottom:1px solid #f1f1f1;
+              font-weight:600;
+            "
+          >
+            ${paymentDate}
+          </td>
+        </tr>
+
+        <tr>
+          <td
+            style="
+              padding:14px 20px;
+              border-bottom:1px solid #f1f1f1;
+              color:#666;
+            "
+          >
+            Invoice Reference
+          </td>
+
+          <td
+            align="right"
+            style="
+              padding:14px 20px;
+              font-weight:600;
+            "
+          >
+            ${invoiceId}
+          </td>
+        </tr>
+
+        <tr>
+          <td
+            style="
+              padding:14px 20px;
+              color:#666;
+            "
+          >
+            Next Billing Date
+          </td>
+
+          <td
+            align="right"
+            style="
+              padding:14px 20px;
+              font-weight:600;
+            "
+          >
+            ${nextBillingDate}
+          </td>
+        </tr>
+
+      </table>
+
+    </div>
+
+    <div style="text-align:center;margin:35px 0;">
+      <a
+        href="https://thaalam.ch"
+        style="
+          display:inline-block;
+          background:#cc0000;
+          color:#ffffff;
+          text-decoration:none;
+          padding:14px 30px;
+          border-radius:8px;
+          font-weight:bold;
+          font-size:15px;
+        "
+      >
+        Visit Thaalam
+      </a>
+    </div>
+
+    <p
+      style="
+        margin-top:30px;
+        color:#444;
+        font-size:15px;
+        line-height:26px;
+      "
+    >
+      We truly appreciate your continued generosity and support.
+    </p>
+
+    <p style="margin-top:24px;color:#444;">
+      Warm regards,<br/>
+      <strong>Thaalam Media GmbH</strong><br/>
+    </p>
+  `);
+
+  return await sendEmail({
+    toEmail,
+    subject: "💳 Your Monthly Donation Has Been Received",
+    htmlContent,
+    attachments: [logoAttachment],
+  });
+};
+
+const sendSubscriptionCancelledEmail = async ({
+  toEmail,
+  donorName,
+  subscriptionId,
+  monthlyAmount,
+  currency,
+  cancelledDate,
+}) => {
+  const htmlContent = emailLayout(`
+    <h2 style="margin:0 0 16px;color:#111111;">
+      Subscription Cancelled
+    </h2>
+
+    <p style="font-size:15px;line-height:26px;color:#444;">
+      Dear <strong>${donorName}</strong>,
+    </p>
+
+    <p style="font-size:15px;line-height:26px;color:#444;">
+      This email confirms that your monthly donation subscription has been
+      cancelled successfully.
+    </p>
+
+    <p style="font-size:15px;line-height:26px;color:#444;">
+      No future automatic donations will be charged to your payment method.
+      Your support has made a meaningful difference in helping us preserve
+      Tamil language, culture, music, and community initiatives.
+    </p>
+
+    <p style="font-size:15px;line-height:26px;color:#444;">
+      We sincerely thank you for every contribution you've made to Thaalam.
+      Your generosity has helped us continue our mission, and we hope to
+      welcome you back whenever you're ready.
+    </p>
+
+    <div
+      style="
+        margin:30px 0;
+        border:1px solid #eeeeee;
+        border-radius:10px;
+        overflow:hidden;
+      "
+    >
+
+      <div
+        style="
+          background:#cc0000;
+          color:#ffffff;
+          padding:14px 20px;
+          font-size:16px;
+          font-weight:bold;
+        "
+      >
+        Cancellation Summary
+      </div>
+
+      <table
+        width="100%"
+        cellpadding="0"
+        cellspacing="0"
+        style="border-collapse:collapse;background:#ffffff;"
+      >
+
+        <tr>
+          <td
+            style="
+              padding:14px 20px;
+              border-bottom:1px solid #f1f1f1;
+              color:#666;
+            "
+          >
+            Subscription ID
+          </td>
+
+          <td
+            align="right"
+            style="
+              padding:14px 20px;
+              border-bottom:1px solid #f1f1f1;
+              font-weight:600;
+              font-size:13px;
+            "
+          >
+            ${subscriptionId}
+          </td>
+        </tr>
+
+        <tr>
+          <td
+            style="
+              padding:14px 20px;
+              border-bottom:1px solid #f1f1f1;
+              color:#666;
+            "
+          >
+            Monthly Donation
+          </td>
+
+          <td
+            align="right"
+            style="
+              padding:14px 20px;
+              border-bottom:1px solid #f1f1f1;
+              font-size:18px;
+              font-weight:bold;
+              color:#cc0000;
+            "
+          >
+            ${currency} ${monthlyAmount}
+          </td>
+        </tr>
+
+        <tr>
+          <td
+            style="
+              padding:14px 20px;
+              color:#666;
+            "
+          >
+            Cancelled On
+          </td>
+
+          <td
+            align="right"
+            style="
+              padding:14px 20px;
+              font-weight:600;
+            "
+          >
+            ${cancelledDate}
+          </td>
+        </tr>
+
+      </table>
+
+    </div>
+
+    <div style="text-align:center;margin:35px 0;">
+      <a
+        href="https://thaalam.ch"
+        style="
+          display:inline-block;
+          background:#cc0000;
+          color:#ffffff;
+          text-decoration:none;
+          padding:14px 30px;
+          border-radius:8px;
+          font-weight:bold;
+          font-size:15px;
+        "
+      >
+        Support Thaalam Again
+      </a>
+    </div>
+
+    <p
+      style="
+        margin-top:30px;
+        color:#444;
+        font-size:15px;
+        line-height:26px;
+      "
+    >
+      Thank you once again for your generosity and support.
+    </p>
+
+    <p style="margin-top:24px;color:#444;">
+      Warm regards,<br/>
+      <strong>Thaalam Media GmbH</strong><br/>
+    </p>
+  `);
+
+  return await sendEmail({
+    toEmail,
+    subject: "Your Monthly Donation Has Been Cancelled",
+    htmlContent,
+    attachments: [logoAttachment],
+  });
+};
+
+const sendRefundInitiatedEmail = async ({
+  toEmail,
+  donorName,
+  paymentReference,
+  refundId,
+  amount,
+  currency,
+  paymentMethod,
+}) => {
+  const htmlContent = emailLayout(`
+    <h2 style="margin:0 0 16px;color:#111111;">
+      Refund Initiated
+    </h2>
+
+    <p style="font-size:15px;line-height:26px;color:#444;">
+      Dear <strong>${donorName}</strong>,
+    </p>
+
+    <p style="font-size:15px;line-height:26px;color:#444;">
+      We've successfully received your refund request and have initiated the
+      refund through <strong>Stripe</strong>.
+    </p>
+
+    <p style="font-size:15px;line-height:26px;color:#444;">
+      Your refund is now being processed and will be credited back to your
+      original payment method.
+    </p>
+
+    <p style="font-size:15px;line-height:26px;color:#444;">
+      Depending on your bank or card issuer, refunds typically appear within
+      <strong>5–10 business days</strong>.
+    </p>
+
+    <div
+      style="
+        margin:30px 0;
+        border:1px solid #eeeeee;
+        border-radius:10px;
+        overflow:hidden;
+      "
+    >
+
+      <div
+        style="
+          background:#cc0000;
+          color:#ffffff;
+          padding:14px 20px;
+          font-size:16px;
+          font-weight:bold;
+        "
+      >
+        Refund Details
+      </div>
+
+      <table
+        width="100%"
+        cellpadding="0"
+        cellspacing="0"
+        style="border-collapse:collapse;background:#ffffff;"
+      >
+
+        <tr>
+          <td style="padding:14px 20px;border-bottom:1px solid #f1f1f1;color:#666;">
+            Payment Reference
+          </td>
+
+          <td
+            align="right"
+            style="padding:14px 20px;border-bottom:1px solid #f1f1f1;font-weight:600;"
+          >
+            ${paymentReference}
+          </td>
+        </tr>
+
+        <tr>
+          <td style="padding:14px 20px;border-bottom:1px solid #f1f1f1;color:#666;">
+            Refund Reference
+          </td>
+
+          <td
+            align="right"
+            style="padding:14px 20px;border-bottom:1px solid #f1f1f1;font-weight:600;"
+          >
+            ${refundId}
+          </td>
+        </tr>
+
+        <tr>
+          <td style="padding:14px 20px;border-bottom:1px solid #f1f1f1;color:#666;">
+            Refund Amount
+          </td>
+
+          <td
+            align="right"
+            style="padding:14px 20px;border-bottom:1px solid #f1f1f1;font-size:18px;font-weight:bold;color:#cc0000;"
+          >
+            ${currency} ${amount}
+          </td>
+        </tr>
+
+        <tr>
+          <td style="padding:14px 20px;border-bottom:1px solid #f1f1f1;color:#666;">
+            Original Payment Method
+          </td>
+
+          <td
+            align="right"
+            style="padding:14px 20px;border-bottom:1px solid #f1f1f1;text-transform:capitalize;font-weight:600;"
+          >
+            ${paymentMethod}
+          </td>
+        </tr>
+
+        <tr>
+          <td style="padding:14px 20px;color:#666;">
+            Status
+          </td>
+
+          <td
+            align="right"
+            style="padding:14px 20px;font-weight:bold;color:#f59e0b;"
+          >
+            Processing
+          </td>
+        </tr>
+
+      </table>
+
+    </div>
+
+    <div
+      style="
+        background:#fff8e8;
+        border-left:4px solid #f59e0b;
+        padding:18px;
+        border-radius:6px;
+        margin-top:25px;
+      "
+    >
+      <p
+        style="
+          margin:0;
+          color:#555;
+          font-size:14px;
+          line-height:24px;
+        "
+      >
+        ℹYou don't need to take any further action. Once Stripe completes
+        the refund, the amount will automatically be credited to your original
+        payment method.
+      </p>
+    </div>
+
+    <div style="text-align:center;margin:35px 0;">
+      <a
+        href="https://thaalam.ch"
+        style="
+          display:inline-block;
+          background:#cc0000;
+          color:#ffffff;
+          text-decoration:none;
+          padding:14px 30px;
+          border-radius:8px;
+          font-weight:bold;
+          font-size:15px;
+        "
+      >
+        Visit Thaalam
+      </a>
+    </div>
+
+    <p
+      style="
+        margin-top:30px;
+        color:#444;
+        font-size:15px;
+        line-height:26px;
+      "
+    >
+      Thank you for supporting Thaalam. If you have any questions regarding
+      your refund, please don't hesitate to contact our support team.
+    </p>
+
+    <p style="margin-top:24px;color:#444;">
+      Warm regards,<br/>
+      <strong>Thaalam Media GmbH</strong><br/>
+    </p>
+  `);
+
+  return await sendEmail({
+    toEmail,
+    subject: "Your Refund Has Been Initiated",
+    htmlContent,
+    attachments: [logoAttachment],
+  });
+};
+
+const sendRefundCompletedEmail = async ({
+  toEmail,
+  donorName,
+  paymentReference,
+  refundId,
+  amount,
+  currency,
+  paymentMethod,
+  refundedAt,
+}) => {
+  const htmlContent = emailLayout(`
+    <h2 style="margin:0 0 16px;color:#111111;">
+      ✅ Your Refund Has Been Completed
+    </h2>
+
+    <p style="font-size:15px;line-height:26px;color:#444;">
+      Dear <strong>${donorName}</strong>,
+    </p>
+
+    <p style="font-size:15px;line-height:26px;color:#444;">
+      We're writing to let you know that your refund has been successfully
+      processed.
+    </p>
+
+    <p style="font-size:15px;line-height:26px;color:#444;">
+      The refunded amount has been returned to your original payment method.
+      Depending on your bank or card issuer, it may take a short period before
+      the transaction appears in your account.
+    </p>
+
+    <div
+      style="
+        margin:30px 0;
+        border:1px solid #eeeeee;
+        border-radius:10px;
+        overflow:hidden;
+      "
+    >
+
+      <div
+        style="
+          background:#16a34a;
+          color:#ffffff;
+          padding:14px 20px;
+          font-size:16px;
+          font-weight:bold;
+        "
+      >
+        Refund Summary
+      </div>
+
+      <table
+        width="100%"
+        cellpadding="0"
+        cellspacing="0"
+        style="border-collapse:collapse;background:#ffffff;"
+      >
+
+        <tr>
+          <td
+            style="
+              padding:14px 20px;
+              border-bottom:1px solid #f1f1f1;
+              color:#666;
+            "
+          >
+            Payment Reference
+          </td>
+
+          <td
+            align="right"
+            style="
+              padding:14px 20px;
+              border-bottom:1px solid #f1f1f1;
+              font-weight:600;
+            "
+          >
+            ${paymentReference}
+          </td>
+        </tr>
+
+        <tr>
+          <td
+            style="
+              padding:14px 20px;
+              border-bottom:1px solid #f1f1f1;
+              color:#666;
+            "
+          >
+            Refund Reference
+          </td>
+
+          <td
+            align="right"
+            style="
+              padding:14px 20px;
+              border-bottom:1px solid #f1f1f1;
+              font-weight:600;
+            "
+          >
+            ${refundId}
+          </td>
+        </tr>
+
+        <tr>
+          <td
+            style="
+              padding:14px 20px;
+              border-bottom:1px solid #f1f1f1;
+              color:#666;
+            "
+          >
+            Refunded Amount
+          </td>
+
+          <td
+            align="right"
+            style="
+              padding:14px 20px;
+              border-bottom:1px solid #f1f1f1;
+              font-size:18px;
+              font-weight:bold;
+              color:#16a34a;
+            "
+          >
+            ${currency} ${amount}
+          </td>
+        </tr>
+
+        <tr>
+          <td
+            style="
+              padding:14px 20px;
+              border-bottom:1px solid #f1f1f1;
+              color:#666;
+            "
+          >
+            Original Payment Method
+          </td>
+
+          <td
+            align="right"
+            style="
+              padding:14px 20px;
+              border-bottom:1px solid #f1f1f1;
+              text-transform:capitalize;
+              font-weight:600;
+            "
+          >
+            ${paymentMethod}
+          </td>
+        </tr>
+
+        <tr>
+          <td
+            style="
+              padding:14px 20px;
+              color:#666;
+            "
+          >
+            Refund Date
+          </td>
+
+          <td
+            align="right"
+            style="
+              padding:14px 20px;
+              font-weight:600;
+            "
+          >
+            ${refundedAt}
+          </td>
+        </tr>
+
+      </table>
+
+    </div>
+
+    <div style="text-align:center;margin:35px 0;">
+      <a
+        href="https://thaalam.ch"
+        style="
+          display:inline-block;
+          background:#cc0000;
+          color:#ffffff;
+          text-decoration:none;
+          padding:14px 30px;
+          border-radius:8px;
+          font-weight:bold;
+          font-size:15px;
+        "
+      >
+        Visit Thaalam
+      </a>
+    </div>
+
+    <p
+      style="
+        margin-top:30px;
+        color:#444;
+        font-size:15px;
+        line-height:26px;
+      "
+    >
+      Although your donation has been refunded, we sincerely appreciate your
+      willingness to support Thaalam. Every contribution helps us preserve
+      Tamil language, culture, and our community initiatives.
+    </p>
+
+    <p
+      style="
+        margin-top:15px;
+        color:#444;
+        font-size:15px;
+        line-height:26px;
+      "
+    >
+      We hope to have the opportunity to welcome your support again in the future.
+    </p>
+
+    <p style="margin-top:24px;color:#444;">
+      Warm regards,<br/>
+      <strong>Thaalam Media GmbH</strong><br/>
+    </p>
+  `);
+
+  return await sendEmail({
+    toEmail,
+    subject: "Your Refund Has Been Completed",
+    htmlContent,
+    attachments: [logoAttachment],
+  });
+};
+
+const sendPaymentFailedEmail = async ({
+  toEmail,
+  donorName,
+  amount,
+  currency,
+  paymentMethod,
+  failureReason,
+  attemptDate,
+}) => {
+  const htmlContent = emailLayout(`
+    <h2 style="margin:0 0 16px;color:#111111;">
+      We Couldn't Process Your Monthly Donation
+    </h2>
+
+    <p style="font-size:15px;line-height:26px;color:#444;">
+      Dear <strong>${donorName}</strong>,
+    </p>
+
+    <p style="font-size:15px;line-height:26px;color:#444;">
+      Unfortunately, we were unable to process your latest monthly donation.
+    </p>
+
+    <p style="font-size:15px;line-height:26px;color:#444;">
+      This usually happens due to an expired card, insufficient funds,
+      or your bank declining the transaction.
+    </p>
+
+    <p style="font-size:15px;line-height:26px;color:#444;">
+      Stripe will automatically retry the payment based on its retry schedule.
+      If the payment continues to fail, your subscription may eventually be cancelled.
+    </p>
+
+    <div
+      style="
+        margin:30px 0;
+        border:1px solid #eeeeee;
+        border-radius:10px;
+        overflow:hidden;
+      "
+    >
+
+      <div
+        style="
+          background:#f59e0b;
+          color:#ffffff;
+          padding:14px 20px;
+          font-size:16px;
+          font-weight:bold;
+        "
+      >
+        Payment Details
+      </div>
+
+      <table
+        width="100%"
+        cellpadding="0"
+        cellspacing="0"
+        style="border-collapse:collapse;background:#ffffff;"
+      >
+
+        <tr>
+          <td style="padding:14px 20px;border-bottom:1px solid #f1f1f1;color:#666;">
+            Amount
+          </td>
+
+          <td
+            align="right"
+            style="padding:14px 20px;border-bottom:1px solid #f1f1f1;font-size:18px;font-weight:bold;color:#cc0000;"
+          >
+            ${currency} ${amount}
+          </td>
+        </tr>
+
+        <tr>
+          <td style="padding:14px 20px;border-bottom:1px solid #f1f1f1;color:#666;">
+            Payment Method
+          </td>
+
+          <td
+            align="right"
+            style="padding:14px 20px;border-bottom:1px solid #f1f1f1;font-weight:600;text-transform:capitalize;"
+          >
+            ${paymentMethod || "Unknown"}
+          </td>
+        </tr>
+
+        <tr>
+          <td style="padding:14px 20px;border-bottom:1px solid #f1f1f1;color:#666;">
+            Attempt Date
+          </td>
+
+          <td
+            align="right"
+            style="padding:14px 20px;border-bottom:1px solid #f1f1f1;font-weight:600;"
+          >
+            ${attemptDate}
+          </td>
+        </tr>
+
+        <tr>
+          <td style="padding:14px 20px;color:#666;">
+            Failure Reason
+          </td>
+
+          <td
+            align="right"
+            style="padding:14px 20px;font-weight:600;color:#dc2626;"
+          >
+            ${failureReason || "Payment could not be processed"}
+          </td>
+        </tr>
+
+      </table>
+
+    </div>
+
+    <div style="text-align:center;margin:35px 0;">
+      <a
+        href="https://thaalam.ch"
+        style="
+          display:inline-block;
+          background:#cc0000;
+          color:#ffffff;
+          text-decoration:none;
+          padding:14px 30px;
+          border-radius:8px;
+          font-weight:bold;
+        "
+      >
+        Update Payment Method
+      </a>
+    </div>
+
+    <p style="margin-top:25px;color:#444;">
+      Thank you for supporting Thaalam.
+    </p>
+
+    <p style="margin-top:20px;">
+      Warm regards,<br/>
+      <strong>Thaalam Media GmbH</strong><br/>
+    </p>
+  `);
+
+  return await sendEmail({
+    toEmail,
+    subject: "⚠️ Action Required: Monthly Donation Payment Failed",
+    htmlContent,
+    attachments: [logoAttachment],
+  });
+};
+
+const sendSubscriptionReactivatedEmail = async ({
+  toEmail,
+  donorName,
+  amount,
+  currency,
+  paymentMethod,
+  nextBillingDate,
+}) => {
+  const htmlContent = emailLayout(`
+    <h2 style="margin:0 0 16px;color:#111111;">
+      ❤️ Welcome Back!
+    </h2>
+
+    <p style="font-size:15px;line-height:26px;color:#444;">
+      Dear <strong>${donorName}</strong>,
+    </p>
+
+    <p style="font-size:15px;line-height:26px;color:#444;">
+      Great news!
+    </p>
+
+    <p style="font-size:15px;line-height:26px;color:#444;">
+      Your monthly donation subscription has been successfully reactivated.
+    </p>
+
+    <p style="font-size:15px;line-height:26px;color:#444;">
+      We're delighted to continue this journey together. Your support helps
+      us preserve Tamil culture, organize community events, and create
+      meaningful experiences for future generations.
+    </p>
+
+    <div
+      style="
+        margin:30px 0;
+        border:1px solid #eeeeee;
+        border-radius:10px;
+        overflow:hidden;
+      "
+    >
+
+      <div
+        style="
+          background:#16a34a;
+          color:#ffffff;
+          padding:14px 20px;
+          font-size:16px;
+          font-weight:bold;
+        "
+      >
+        Subscription Details
+      </div>
+
+      <table
+        width="100%"
+        cellpadding="0"
+        cellspacing="0"
+        style="border-collapse:collapse;background:#ffffff;"
+      >
+
+        <tr>
+          <td style="padding:14px 20px;border-bottom:1px solid #f1f1f1;color:#666;">
+            Monthly Donation
+          </td>
+
+          <td
+            align="right"
+            style="padding:14px 20px;border-bottom:1px solid #f1f1f1;font-size:18px;font-weight:bold;color:#16a34a;"
+          >
+            ${currency} ${amount}
+          </td>
+        </tr>
+
+        <tr>
+          <td style="padding:14px 20px;border-bottom:1px solid #f1f1f1;color:#666;">
+            Payment Method
+          </td>
+
+          <td
+            align="right"
+            style="padding:14px 20px;border-bottom:1px solid #f1f1f1;font-weight:600;text-transform:capitalize;"
+          >
+            ${paymentMethod}
+          </td>
+        </tr>
+
+        <tr>
+          <td style="padding:14px 20px;color:#666;">
+            Next Billing Date
+          </td>
+
+          <td
+            align="right"
+            style="padding:14px 20px;font-weight:600;"
+          >
+            ${nextBillingDate}
+          </td>
+        </tr>
+
+      </table>
+
+    </div>
+
+    <div
+      style="
+        background:#f0fdf4;
+        border-left:4px solid #16a34a;
+        padding:18px;
+        border-radius:6px;
+      "
+    >
+      <p style="margin:0;color:#555;font-size:14px;line-height:24px;">
+        ❤️ Thank you for continuing to support Thaalam. Your generosity enables
+        us to preserve Tamil heritage and strengthen our community every month.
+      </p>
+    </div>
+
+    <div style="text-align:center;margin:35px 0;">
+      <a
+        href="https://thaalam.ch"
+        style="
+          display:inline-block;
+          background:#cc0000;
+          color:#ffffff;
+          text-decoration:none;
+          padding:14px 30px;
+          border-radius:8px;
+          font-weight:bold;
+        "
+      >
+        Visit Thaalam
+      </a>
+    </div>
+
+    <p style="margin-top:25px;color:#444;">
+      We're grateful to have you back with us.
+    </p>
+
+    <p style="margin-top:20px;">
+      Warm regards,<br/>
+      <strong>Thaalam Media GmbH</strong><br/>
+    </p>
+  `);
+
+  return await sendEmail({
+    toEmail,
+    subject: "❤️ Your Monthly Donation Has Been Reactivated",
+    htmlContent,
+    attachments: [logoAttachment],
+  });
+};
+
+const sendSponsorshipEmail = async ({
+  toEmail,
+  sponsorName,
+  packageName,
+  amount,
+  currency,
+  billingInterval,
+  status,
+  paymentReference,
+  detail,
+}) => {
+  const safe = (value) =>
+    String(value ?? "—").replace(
+      /[&<>"']/g,
+      (char) =>
+        ({
+          "&": "&amp;",
+          "<": "&lt;",
+          ">": "&gt;",
+          '"': "&quot;",
+          "'": "&#39;",
+        })[char],
+    );
+  const subject = `Your Thaalam sponsorship ${status}`;
+  const htmlContent = emailLayout(`
+    <p>Dear ${safe(sponsorName)},</p>
+    <p>This is an update about your sponsorship.</p>
+    <table cellpadding="8" cellspacing="0" style="border-collapse:collapse;width:100%;">
+      <tr><td><strong>Status</strong></td><td>${safe(status)}</td></tr>
+      <tr><td><strong>Package</strong></td><td>${safe(packageName)}</td></tr>
+      <tr><td><strong>Amount</strong></td><td>${safe(currency)} ${safe(amount)} / ${safe(billingInterval)}</td></tr>
+      <tr><td><strong>Reference</strong></td><td>${safe(paymentReference)}</td></tr>
+    </table>
+    ${detail ? `<p>${safe(detail)}</p>` : ""}
+    <p>Thank you for supporting Thaalam Media.</p>
+  `);
+  return sendEmail({
+    toEmail,
+    subject,
+    htmlContent,
+    attachments: [logoAttachment],
+  });
+};
+
 module.exports = {
   sendEmail,
   sendOtpEmail,
@@ -483,4 +2050,13 @@ module.exports = {
   sendCreatorOTP,
   sendCrewOtpEmail,
   sendCrewAccessEmail,
+  sendDonationReceiptEmail,
+  sendMonthlySubscriptionActivatedEmail,
+  sendMonthlyRenewalEmail,
+  sendSubscriptionCancelledEmail,
+  sendRefundInitiatedEmail,
+  sendRefundCompletedEmail,
+  sendPaymentFailedEmail,
+  sendSubscriptionReactivatedEmail,
+  sendSponsorshipEmail,
 };

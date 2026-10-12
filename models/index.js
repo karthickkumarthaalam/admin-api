@@ -163,6 +163,22 @@ db.CrewModulePermission = require("./crewModulePermission")(
 );
 db.CrewVisa = require("./crewVisa")(sequelize, Sequelize);
 
+//Donation
+db.DonationValue = require("./donationValue")(sequelize, Sequelize);
+db.Donation = require("./donation")(sequelize, Sequelize);
+db.DonationPayment = require("./donationPayment")(sequelize, Sequelize);
+
+//Sponsors
+db.Sponsor = require("./sponsor")(sequelize, Sequelize);
+db.SponsorPackage = require("./sponsorPackage")(sequelize, Sequelize);
+db.SponsorBenefit = require("./sponsorBenefit")(sequelize, Sequelize);
+db.SponsorPackageBenefit = require("./sponsorPackageBenefit")(
+  sequelize,
+  Sequelize,
+);
+db.Sponsorship = require("./sponsorship")(sequelize, Sequelize);
+db.SponsorshipPayment = require("./sponsorshipPayment")(sequelize, Sequelize);
+
 Object.keys(db).forEach((modelName) => {
   if (db[modelName].associate) {
     db[modelName].associate(db);

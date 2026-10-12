@@ -3,6 +3,7 @@ const router = express.Router();
 
 // Auth & Core
 router.use("/auth", require("./userRoutes"));
+router.use("/dashboard", require("./dashboardRoutes"));
 router.use("/coupons", require("./couponRoutes"));
 router.use("/currency", require("./currencyRoutes"));
 router.use("/package", require("./packageRoutes"));
@@ -122,5 +123,15 @@ router.use("/crew-permissions", require("./crewModuleRoutes"));
 router.use("/crew-management-document", require("./crewMDocumentRoutes"));
 
 router.use("/home-page", require("./homePageRoutes"));
+
+//donations
+router.use("/donations", require("./donationRoutes"));
+router.use("/donation-values", require("./donationValueRoutes"));
+
+//sponsors
+router.use("/sponsor-packages", require("./sponsorPackageRoutes"));
+router.use("/sponsor-benefits", require("./sponsorBenefitRoutes"));
+router.use("/sponsors", require("./sponsorRoutes"));
+router.use("/sponsorships", require("./sponsorshipRoutes"));
 
 module.exports = router;

@@ -9,17 +9,17 @@ router.get(
     req.isAuthenticated = true;
     next();
   },
-  podcastCategoryController.getAllCategory
+  podcastCategoryController.getAllCategory,
 );
 router.post(
   "/",
   podcastUpload.fields([{ name: "image", maxCount: 1 }]),
-  podcastCategoryController.createCategory
+  podcastCategoryController.createCategory,
 );
 router.patch(
   "/:id",
   podcastUpload.fields([{ name: "image", maxCount: 1 }]),
-  podcastCategoryController.updateCategory
+  podcastCategoryController.updateCategory,
 );
 router.delete("/:id", podcastCategoryController.deleteCategory);
 

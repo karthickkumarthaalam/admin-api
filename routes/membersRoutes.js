@@ -2,13 +2,14 @@ const express = require("express");
 const router = express.Router();
 const memberController = require("../controllers/membersController");
 const { verifyToken } = require("../middlewares/authMiddleware");
+const { memberAuth } = require("../middlewares/rateLimiters");
 
-router.post("/signup", memberController.signup);
-router.post("/login", memberController.login);
-router.post("/forgot-password", memberController.forgotPassword);
-router.post("/resend-otp", memberController.resendOtp);
-router.post("/verify-otp", memberController.verifyOtp);
-router.post("/reset-password", memberController.resetPassword);
+router.post("/signup", memberAuth, memberController.signup);
+router.post("/login", memberAuth, memberController.login);
+router.post("/forgot-password", memberAuth, memberController.forgotPassword);
+router.post("/resend-otp", memberAuth, memberController.resendOtp);
+router.post("/verify-otp", memberAuth, memberController.verifyOtp);
+router.post("/reset-password", memberAuth, memberController.resetPassword);
 
 router.post("/change-password", verifyToken, memberController.changePassword);
 router.post(

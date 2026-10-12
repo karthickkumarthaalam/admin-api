@@ -2,6 +2,7 @@ const express = require("express");
 const router = express.Router();
 const passwordController = require("../controllers/passwordManagerController");
 const passwordManagerAccessController = require("../controllers/passwordManagerAccessController");
+const { vaultAccess } = require("../middlewares/rateLimiters");
 
 router.post("/", passwordController.createPassword);
 
@@ -13,8 +14,16 @@ router.get("/", passwordController.getAllPasswords);
 
 router.get("/:id", passwordController.getPasswordById);
 
-router.post("/verify-access-manager", passwordManagerAccessController.verifyPassword);
+router.post(
+  "/verify-access-manager",
+  vaultAccess,
+  passwordManagerAccessController.verifyPassword,
+);
 
-router.post("/update-access-manager", passwordManagerAccessController.updatePassword);
+router.post(
+  "/update-access-manager",
+  vaultAccess,
+  passwordManagerAccessController.updatePassword,
+);
 
 module.exports = router;

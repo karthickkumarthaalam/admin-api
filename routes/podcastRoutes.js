@@ -5,6 +5,7 @@ const podcastUpload = require("../middlewares/uploadPodcastFiles");
 const podcastCommentController = require("../controllers/podcastCommentController");
 const podcastReactionController = require("../controllers/podcastReactionController");
 const { authenticateToken } = require("../middlewares/authMiddleware");
+const { podcastComment, podcastReaction } = require("../middlewares/rateLimiters");
 
 /*-----------------
 #Meta data route
@@ -14,7 +15,7 @@ router.get("/:slug/meta-data", podcastController.getMetaData);
 /*-----------------
 #comments route
 -------------------*/
-router.post("/comments", podcastCommentController.addComment);
+router.post("/comments", podcastComment, podcastCommentController.addComment);
 router.get(
   "/comments",
   authenticateToken,
@@ -31,7 +32,7 @@ router.delete("/:comment_id/comments", podcastCommentController.deleteComment);
 #reactions route
 ----------------- */
 
-router.post("/reaction", podcastReactionController.addorupdateReaction);
+router.post("/reaction", podcastReaction, podcastReactionController.addorupdateReaction);
 router.post("/reaction/:id/view", podcastReactionController.addPodcastView);
 router.post("/reaction/:id/share", podcastReactionController.addPodcastShare);
 router.get(
