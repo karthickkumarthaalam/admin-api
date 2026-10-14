@@ -10,7 +10,7 @@ const { DonationCheckoutAttempt, Donation, DonationPayment } = db;
 const ALLOWED_FREQUENCIES = ["one_time", "monthly"];
 const ALLOWED_SOURCES = ["web", "mobile", "admin"];
 
-const FRONTEND_URL = process.env.CLIENT_URL;
+const FRONTEND_URL = "https://thaalam.ch";
 
 const sendEmailSafely = async (sendEmail, payload, emailName) => {
   try {
