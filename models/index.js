@@ -166,6 +166,10 @@ db.CrewVisa = require("./crewVisa")(sequelize, Sequelize);
 //Donation
 db.DonationValue = require("./donationValue")(sequelize, Sequelize);
 db.Donation = require("./donation")(sequelize, Sequelize);
+db.DonationCheckoutAttempt = require("./donationCheckoutAttempt")(
+  sequelize,
+  Sequelize,
+);
 db.DonationPayment = require("./donationPayment")(sequelize, Sequelize);
 
 //Sponsors

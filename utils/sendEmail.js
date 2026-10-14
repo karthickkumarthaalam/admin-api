@@ -475,7 +475,7 @@ const sendDonationReceiptEmail = async ({
 }) => {
   const htmlContent = emailLayout(`
     <h2 style="margin:0 0 16px;color:#111111;">
-      ❤️ Thank You for Supporting Thaalam
+      Thank You for Supporting Thaalam
     </h2>
 
     <p style="font-size:15px;line-height:26px;color:#444;">
@@ -621,24 +621,6 @@ const sendDonationReceiptEmail = async ({
 
       </table>
     </div>
-
-    <div style="text-align:center;margin:35px 0;">
-      <a
-        href="https://thaalam.ch"
-        style="
-          display:inline-block;
-          background:#cc0000;
-          color:#ffffff;
-          text-decoration:none;
-          padding:14px 30px;
-          border-radius:8px;
-          font-weight:bold;
-          font-size:15px;
-        "
-      >
-        Visit Thaalam
-      </a>
-    </div>
     <p
       style="
         margin-top:30px;
@@ -681,7 +663,7 @@ const sendMonthlySubscriptionActivatedEmail = async ({
 }) => {
   const htmlContent = emailLayout(`
     <h2 style="margin:0 0 16px;color:#111111;">
-      🎉 Welcome to the Thaalam Family
+      Welcome to the Thaalam Family
     </h2>
 
     <p style="font-size:15px;line-height:26px;color:#444;">
@@ -806,24 +788,6 @@ const sendMonthlySubscriptionActivatedEmail = async ({
 
     </div>
 
-    <div style="text-align:center;margin:35px 0;">
-      <a
-        href="https://thaalam.ch"
-        style="
-          display:inline-block;
-          background:#cc0000;
-          color:#ffffff;
-          text-decoration:none;
-          padding:14px 30px;
-          border-radius:8px;
-          font-weight:bold;
-          font-size:15px;
-        "
-      >
-        Visit Thaalam
-      </a>
-    </div>
-
     <p
       style="
         margin-top:30px;
@@ -862,7 +826,7 @@ const sendMonthlyRenewalEmail = async ({
 }) => {
   const htmlContent = emailLayout(`
     <h2 style="margin:0 0 16px;color:#111111;">
-      💳 Monthly Donation Received
+      Monthly Donation Received
     </h2>
 
     <p style="font-size:15px;line-height:26px;color:#444;">
@@ -1032,23 +996,6 @@ const sendMonthlyRenewalEmail = async ({
 
     </div>
 
-    <div style="text-align:center;margin:35px 0;">
-      <a
-        href="https://thaalam.ch"
-        style="
-          display:inline-block;
-          background:#cc0000;
-          color:#ffffff;
-          text-decoration:none;
-          padding:14px 30px;
-          border-radius:8px;
-          font-weight:bold;
-          font-size:15px;
-        "
-      >
-        Visit Thaalam
-      </a>
-    </div>
 
     <p
       style="
@@ -1069,7 +1016,7 @@ const sendMonthlyRenewalEmail = async ({
 
   return await sendEmail({
     toEmail,
-    subject: "💳 Your Monthly Donation Has Been Received",
+    subject: "Your Monthly Donation Has Been Received",
     htmlContent,
     attachments: [logoAttachment],
   });
@@ -1209,24 +1156,6 @@ const sendSubscriptionCancelledEmail = async ({
 
       </table>
 
-    </div>
-
-    <div style="text-align:center;margin:35px 0;">
-      <a
-        href="https://thaalam.ch"
-        style="
-          display:inline-block;
-          background:#cc0000;
-          color:#ffffff;
-          text-decoration:none;
-          padding:14px 30px;
-          border-radius:8px;
-          font-weight:bold;
-          font-size:15px;
-        "
-      >
-        Support Thaalam Again
-      </a>
     </div>
 
     <p
@@ -1401,28 +1330,10 @@ const sendRefundInitiatedEmail = async ({
           line-height:24px;
         "
       >
-        ℹYou don't need to take any further action. Once Stripe completes
+        You don't need to take any further action. Once Stripe completes
         the refund, the amount will automatically be credited to your original
         payment method.
       </p>
-    </div>
-
-    <div style="text-align:center;margin:35px 0;">
-      <a
-        href="https://thaalam.ch"
-        style="
-          display:inline-block;
-          background:#cc0000;
-          color:#ffffff;
-          text-decoration:none;
-          padding:14px 30px;
-          border-radius:8px;
-          font-weight:bold;
-          font-size:15px;
-        "
-      >
-        Visit Thaalam
-      </a>
     </div>
 
     <p
@@ -1463,7 +1374,7 @@ const sendRefundCompletedEmail = async ({
 }) => {
   const htmlContent = emailLayout(`
     <h2 style="margin:0 0 16px;color:#111111;">
-      ✅ Your Refund Has Been Completed
+      Your Refund Has Been Completed
     </h2>
 
     <p style="font-size:15px;line-height:26px;color:#444;">
@@ -1627,24 +1538,6 @@ const sendRefundCompletedEmail = async ({
 
       </table>
 
-    </div>
-
-    <div style="text-align:center;margin:35px 0;">
-      <a
-        href="https://thaalam.ch"
-        style="
-          display:inline-block;
-          background:#cc0000;
-          color:#ffffff;
-          text-decoration:none;
-          padding:14px 30px;
-          border-radius:8px;
-          font-weight:bold;
-          font-size:15px;
-        "
-      >
-        Visit Thaalam
-      </a>
     </div>
 
     <p
@@ -1846,7 +1739,7 @@ const sendSubscriptionReactivatedEmail = async ({
 }) => {
   const htmlContent = emailLayout(`
     <h2 style="margin:0 0 16px;color:#111111;">
-      ❤️ Welcome Back!
+      Welcome Back!
     </h2>
 
     <p style="font-size:15px;line-height:26px;color:#444;">
@@ -1952,23 +1845,6 @@ const sendSubscriptionReactivatedEmail = async ({
       </p>
     </div>
 
-    <div style="text-align:center;margin:35px 0;">
-      <a
-        href="https://thaalam.ch"
-        style="
-          display:inline-block;
-          background:#cc0000;
-          color:#ffffff;
-          text-decoration:none;
-          padding:14px 30px;
-          border-radius:8px;
-          font-weight:bold;
-        "
-      >
-        Visit Thaalam
-      </a>
-    </div>
-
     <p style="margin-top:25px;color:#444;">
       We're grateful to have you back with us.
     </p>
@@ -1981,7 +1857,7 @@ const sendSubscriptionReactivatedEmail = async ({
 
   return await sendEmail({
     toEmail,
-    subject: "❤️ Your Monthly Donation Has Been Reactivated",
+    subject: "Your Monthly Donation Has Been Reactivated",
     htmlContent,
     attachments: [logoAttachment],
   });

@@ -72,6 +72,7 @@ module.exports = (sequelize, DataTypes) => {
       stripe_invoice_id: {
         type: DataTypes.STRING,
         allowNull: true,
+        unique: true,
       },
 
       stripe_charge_id: {

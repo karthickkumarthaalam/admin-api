@@ -100,6 +100,11 @@ module.exports = (sequelize, DataTypes) => {
       foreignKey: "donation_id",
       as: "payments",
     });
+
+    Donation.hasMany(models.DonationCheckoutAttempt, {
+      foreignKey: "donation_id",
+      as: "checkoutAttempts",
+    });
   };
 
   return Donation;
