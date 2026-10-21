@@ -8,8 +8,14 @@ const { RadioStation } = db;
 exports.createRadioStation = async (req, res) => {
   const logo = req.files["logo"] ? req.files["logo"][0] : null;
   try {
-    const { station_name, radio_stream_url, country, play_type, redirect_url } =
-      req.body;
+    const {
+      station_name,
+      radio_stream_url,
+      country,
+      play_type,
+      redirect_url,
+      maintenance,
+    } = req.body;
 
     if (!station_name || !radio_stream_url) {
       return res.status(400).json({
@@ -32,6 +38,7 @@ exports.createRadioStation = async (req, res) => {
       status: "in-active",
       play_type,
       redirect_url,
+      maintenance,
     });
 
     await auditLogs({
@@ -165,8 +172,14 @@ exports.updateStatus = async (req, res) => {
 exports.updateRadioStation = async (req, res) => {
   const { id } = req.params;
   try {
-    const { station_name, radio_stream_url, country, redirect_url, play_type } =
-      req.body;
+    const {
+      station_name,
+      radio_stream_url,
+      country,
+      redirect_url,
+      play_type,
+      maintenance,
+    } = req.body;
 
     const radioStation = await RadioStation.findByPk(id);
 
@@ -189,6 +202,7 @@ exports.updateRadioStation = async (req, res) => {
     radioStation.country = country || radioStation.country;
     radioStation.redirect_url = redirect_url || radioStation.redirect_url;
     radioStation.play_type = play_type || radioStation.play_type;
+    radioStation.maintenance = maintenance || radioStation.maintenance;
 
     if (logo) {
       radioStation.logo = logo.path;
@@ -254,6 +268,61 @@ exports.deleteRadioStation = async (req, res) => {
     return res.status(500).json({
       status: "error",
       message: "Failed to delete Radio Station",
+      error: error.message,
+    });
+  }
+};
+
+exports.updateMaintenance = async (req, res) => {
+  try {
+    const { id } = req.params;
+    const maintenance = req.body.maintenance;
+
+    if (maintenance === null) {
+      return res.status(400).json({
+        status: "error",
+        message: "Maintenance must be true or false.",
+      });
+    }
+
+    const radioStation = await RadioStation.findByPk(id);
+
+    if (!radioStation) {
+      return res.status(404).json({
+        status: "error",
+        message: "Radio Station Not Found",
+      });
+    }
+
+    const oldData = {
+      maintenance: radioStation.maintenance,
+    };
+
+    radioStation.maintenance = maintenance;
+    await radioStation.save();
+
+    await auditLogs({
+      entity_type: "Radio Station",
+      entity_id: radioStation.id,
+      action: "update-maintenance",
+      changed_by: req.user.id,
+      changes: getDiff(oldData, {
+        maintenance: radioStation.maintenance,
+      }),
+      description: "Radio Station maintenance mode updated",
+    });
+
+    return res.status(200).json({
+      status: "success",
+      message: `Radio Station maintenance mode ${
+        maintenance ? "enabled" : "disabled"
+      } successfully`,
+      data: radioStation,
+    });
+  } catch (error) {
+    return res.status(500).json({
+      status: "error",
+      message: "Failed to update Radio Station maintenance mode",
       error: error.message,
     });
   }

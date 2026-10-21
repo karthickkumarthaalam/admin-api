@@ -14,7 +14,7 @@ router.post(
     mode: "fields",
     fieldsConfig: [{ name: "logo", maxCount: 1 }],
   }),
-  radioStationController.createRadioStation
+  radioStationController.createRadioStation,
 );
 
 router.patch("/:id/status", radioStationController.updateStatus);
@@ -25,8 +25,10 @@ router.put(
     mode: "fields",
     fieldsConfig: [{ name: "logo", maxCount: 1 }],
   }),
-  radioStationController.updateRadioStation
+  radioStationController.updateRadioStation,
 );
+
+router.patch("/:id/maintenance", radioStationController.updateMaintenance);
 
 router.delete("/:id", radioStationController.deleteRadioStation);
 
