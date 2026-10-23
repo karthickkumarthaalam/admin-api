@@ -32,7 +32,7 @@ exports.getHomePage = async (req, res) => {
           status: "active",
         },
         order: [["start_time", "ASC"]],
-        attributes: ["id", "category", "start_time", "end_time"],
+        attributes: ["id", "category", "start_time", "end_time", "image_url"],
       }),
     ]);
 
