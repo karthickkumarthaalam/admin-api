@@ -14,6 +14,11 @@ module.exports = (sequelize, DataTypes) => {
         unique: true,
       },
 
+      member_id: {
+        type: DataTypes.STRING(6),
+        allowNull: true,
+      },
+
       donor_name: {
         type: DataTypes.STRING,
         allowNull: false,

@@ -1907,6 +1907,56 @@ const sendSponsorshipEmail = async ({
   });
 };
 
+const sendDonationSubscriptionReminderEmail = async ({
+  toEmail,
+  donorName,
+  amount,
+  currency,
+  billingDate,
+  daysBefore,
+}) => {
+  const safe = (value) =>
+    String(value ?? "").replace(
+      /[&<>"']/g,
+      (char) =>
+        ({
+          "&": "&amp;",
+          "<": "&lt;",
+          ">": "&gt;",
+          '"': "&quot;",
+          "'": "&#39;",
+        })[char],
+    );
+  const htmlContent = emailLayout(`
+    <h2 style="margin:0 0 16px;color:#111111;">
+      Upcoming Monthly Donation
+    </h2>
+    <p style="font-size:15px;line-height:26px;color:#444;">
+      Dear <strong>${safe(donorName)}</strong>,
+    </p>
+    <p style="font-size:15px;line-height:26px;color:#444;">
+      This is a reminder that your monthly donation of
+      <strong>${safe(currency)} ${safe(amount)}</strong> is scheduled to renew
+      on <strong>${safe(billingDate)}</strong> (in ${safe(daysBefore)} days).
+    </p>
+    <p style="font-size:15px;line-height:26px;color:#444;">
+      Your donation will be processed automatically using your payment method
+      on file. Thank you for your continued support of Thaalam.
+    </p>
+    <p style="margin-top:20px;color:#444;">
+      Warm regards,<br/>
+      <strong>Thaalam Media GmbH</strong>
+    </p>
+  `);
+
+  return sendEmail({
+    toEmail,
+    subject: `Reminder: Your Thaalam donation renews in ${daysBefore} days`,
+    htmlContent,
+    attachments: [logoAttachment],
+  });
+};
+
 module.exports = {
   sendEmail,
   sendOtpEmail,
@@ -1935,4 +1985,5 @@ module.exports = {
   sendPaymentFailedEmail,
   sendSubscriptionReactivatedEmail,
   sendSponsorshipEmail,
+  sendDonationSubscriptionReminderEmail,
 };

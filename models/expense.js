@@ -34,7 +34,7 @@ module.exports = (sequelize, DataTypes) => {
         type: DataTypes.DATEONLY,
       },
       status: {
-        type: DataTypes.ENUM("pending", "completed"),
+        type: DataTypes.ENUM("pending", "partial", "completed"),
         allowNull: false,
         defaultValue: "pending",
       },

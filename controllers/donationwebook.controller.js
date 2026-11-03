@@ -12,6 +12,10 @@ const {
   sendSubscriptionCancelledEmail,
   sendRefundCompletedEmail,
 } = require("../utils/sendEmail");
+const {
+  cancelDonationSubscriptionReminders,
+  scheduleDonationSubscriptionReminders,
+} = require("../services/donationSubscriptionReminderService");
 
 const formatStripeDate = (timestamp) => {
   if (!timestamp) return "Not available";
@@ -22,6 +26,11 @@ const formatStripeDate = (timestamp) => {
     year: "numeric",
   });
 };
+
+const getSubscriptionPeriodEnd = (subscription) =>
+  subscription.current_period_end ||
+  subscription.items?.data?.[0]?.current_period_end ||
+  null;
 
 const sendEmailSafely = async (sendEmail, payload, emailName) => {
   try {
@@ -143,6 +152,7 @@ const confirmOneTimeDonation = async (session) => {
     const donation = await Donation.create(
       {
         reference_number: generateReference("DON"),
+        member_id: attempt.member_id,
         donor_name: attempt.donor_name,
         email: attempt.email,
         phone: attempt.phone,
@@ -163,6 +173,7 @@ const confirmOneTimeDonation = async (session) => {
     const payment = await DonationPayment.create(
       {
         donation_id: donation.id,
+        member_id: donation.member_id,
         payment_reference: generateReference("PAY"),
         amount: attempt.amount,
         currency: attempt.currency,
@@ -286,6 +297,7 @@ const handlePaidInvoice = async (invoice) => {
       donation = await Donation.create(
         {
           reference_number: generateReference("DON"),
+          member_id: attempt.member_id,
           donor_name: attempt.donor_name,
           email: attempt.email,
           phone: attempt.phone,
@@ -299,6 +311,9 @@ const handlePaidInvoice = async (invoice) => {
           stripe_customer_id: getStripeId(subscription.customer),
           stripe_subscription_id: subscriptionId,
           subscription_status: "active",
+          current_period_end: getSubscriptionPeriodEnd(subscription)
+            ? new Date(getSubscriptionPeriodEnd(subscription) * 1000)
+            : null,
         },
         { transaction },
       );
@@ -332,6 +347,7 @@ const handlePaidInvoice = async (invoice) => {
         await existingPayment.update(
           {
             payment_status: "paid",
+            member_id: donation.member_id,
             payment_method: details.paymentMethod,
             stripe_payment_intent_id: details.paymentIntentId,
             stripe_charge_id: details.chargeId,
@@ -345,7 +361,31 @@ const handlePaidInvoice = async (invoice) => {
         );
       }
 
-      await donation.update({ subscription_status: "active" }, { transaction });
+      await donation.update(
+        {
+          subscription_status: "active",
+          current_period_end: getSubscriptionPeriodEnd(subscription)
+            ? new Date(getSubscriptionPeriodEnd(subscription) * 1000)
+            : donation.current_period_end,
+        },
+        { transaction },
+      );
+
+      if (
+        subscription.status === "active" &&
+        !subscription.cancel_at_period_end
+      ) {
+        await scheduleDonationSubscriptionReminders({
+          donation,
+          subscriptionId,
+          billingPeriodEnd:
+            getSubscriptionPeriodEnd(subscription) ||
+            invoice.lines?.data?.[0]?.period?.end,
+          transaction,
+        });
+      } else {
+        await cancelDonationSubscriptionReminders(donation.id, transaction);
+      }
 
       await transaction.commit();
       return;
@@ -360,6 +400,7 @@ const handlePaidInvoice = async (invoice) => {
     const payment = await DonationPayment.create(
       {
         donation_id: donation.id,
+        member_id: donation.member_id,
         payment_reference: generateReference("PAY"),
         amount: (invoice.amount_paid ?? 0) / 100,
         currency: invoice.currency.toUpperCase(),
@@ -382,6 +423,9 @@ const handlePaidInvoice = async (invoice) => {
         subscription_status: "active",
         stripe_customer_id: getStripeId(subscription.customer),
         stripe_subscription_id: subscriptionId,
+        current_period_end: getSubscriptionPeriodEnd(subscription)
+          ? new Date(getSubscriptionPeriodEnd(subscription) * 1000)
+          : null,
       },
       { transaction },
     );
@@ -397,6 +441,22 @@ const handlePaidInvoice = async (invoice) => {
       },
       { transaction },
     );
+
+    if (
+      subscription.status === "active" &&
+      !subscription.cancel_at_period_end
+    ) {
+      await scheduleDonationSubscriptionReminders({
+        donation,
+        subscriptionId,
+        billingPeriodEnd:
+          getSubscriptionPeriodEnd(subscription) ||
+          invoice.lines?.data?.[0]?.period?.end,
+        transaction,
+      });
+    } else {
+      await cancelDonationSubscriptionReminders(donation.id, transaction);
+    }
 
     const commonPayload = {
       toEmail: donation.email,
@@ -589,6 +649,7 @@ const handleFailedInvoice = async (invoice) => {
       }
 
       const paymentData = {
+        member_id: donation.member_id,
         amount,
         currency,
         payment_status: "failed",
@@ -609,6 +670,7 @@ const handleFailedInvoice = async (invoice) => {
         failedPayment = await DonationPayment.create(
           {
             donation_id: donation.id,
+            member_id: donation.member_id,
             payment_reference: generateReference("PAY"),
             payment_type: isInitialInvoice ? "initial" : "recurring",
             ...paymentData,
@@ -718,9 +780,23 @@ const handleSubscriptionUpdated = async (subscription) => {
           stripe_customer_id: customerId,
           stripe_subscription_id: subscriptionId,
           subscription_status: subscriptionStatus,
+          current_period_end: getSubscriptionPeriodEnd(subscription)
+            ? new Date(getSubscriptionPeriodEnd(subscription) * 1000)
+            : donation.current_period_end,
         },
         { transaction },
       );
+
+      if (subscriptionStatus === "active" && !subscription.cancel_at_period_end) {
+        await scheduleDonationSubscriptionReminders({
+          donation,
+          subscriptionId,
+          billingPeriodEnd: getSubscriptionPeriodEnd(subscription),
+          transaction,
+        });
+      } else {
+        await cancelDonationSubscriptionReminders(donation.id, transaction);
+      }
     }
 
     await transaction.commit();
@@ -800,6 +876,7 @@ const handleSubscriptionDeleted = async (subscription) => {
       },
       { transaction },
     );
+    await cancelDonationSubscriptionReminders(donation.id, transaction);
 
     if (attempt) {
       await attempt.update(

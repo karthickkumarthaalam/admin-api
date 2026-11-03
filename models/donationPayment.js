@@ -19,6 +19,11 @@ module.exports = (sequelize, DataTypes) => {
         onDelete: "CASCADE",
       },
 
+      member_id: {
+        type: DataTypes.STRING(6),
+        allowNull: true,
+      },
+
       payment_reference: {
         type: DataTypes.STRING,
         allowNull: false,
@@ -57,6 +62,12 @@ module.exports = (sequelize, DataTypes) => {
       payment_method: {
         type: DataTypes.STRING,
         allowNull: true,
+      },
+
+      is_manual: {
+        type: DataTypes.BOOLEAN,
+        allowNull: false,
+        defaultValue: false,
       },
 
       stripe_session_id: {

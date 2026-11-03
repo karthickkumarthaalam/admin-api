@@ -78,7 +78,17 @@ exports.createExpenseWithCategories = async (req, res) => {
         .json({ status: "error", message: "Missing required fields" });
     }
 
-    if (status === "completed" && (!payment_mode || !paid_through)) {
+    if (!["pending", "partial", "completed"].includes(status)) {
+      await t.rollback();
+      return res
+        .status(400)
+        .json({ status: "error", message: "Invalid status value" });
+    }
+
+    if (
+      ["partial", "completed"].includes(status) &&
+      (!payment_mode || !paid_through)
+    ) {
       await t.rollback();
       return res.status(400).json({
         status: "error",
@@ -103,7 +113,7 @@ exports.createExpenseWithCategories = async (req, res) => {
       created_by: req.user.id,
     };
 
-    if (status === "completed") {
+    if (["partial", "completed"].includes(status)) {
       const paymentMode = await PaymentMode.findOne({
         where: { name: payment_mode },
         transaction: t,
@@ -310,7 +320,7 @@ exports.updateExpenseStatus = async (req, res) => {
         .json({ status: "error", message: "Expense not found" });
     }
 
-    if (!["pending", "completed"].includes(status)) {
+    if (!["pending", "partial", "completed"].includes(status)) {
       return res
         .status(400)
         .json({ status: "error", message: "Invalid status value" });
@@ -367,10 +377,31 @@ exports.updateExpenseWithCategories = async (req, res) => {
         .json({ status: "error", message: "Expense not found" });
     }
 
+    if (
+      status !== undefined &&
+      !["pending", "partial", "completed"].includes(status)
+    ) {
+      await t.rollback();
+      return res
+        .status(400)
+        .json({ status: "error", message: "Invalid status value" });
+    }
+
+    if (
+      ["partial", "completed"].includes(status) &&
+      (!payment_mode || !paid_through)
+    ) {
+      await t.rollback();
+      return res.status(400).json({
+        status: "error",
+        message: "payment mode and paid through are required",
+      });
+    }
+
     let paymentModeId = null;
     let paidThroughId = null;
 
-    if (status === "completed") {
+    if (["partial", "completed"].includes(status)) {
       const paymentMode = await PaymentMode.findOne({
         where: { name: payment_mode },
         transaction: t,

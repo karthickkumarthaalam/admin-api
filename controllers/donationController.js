@@ -1,7 +1,10 @@
 const db = require("../models");
 const stripe = require("../utils/stripe");
 const { generateReference } = require("../utils/donation-reference");
-const { sendRefundInitiatedEmail } = require("../utils/sendEmail");
+const {
+  sendDonationReceiptEmail,
+  sendRefundInitiatedEmail,
+} = require("../utils/sendEmail");
 const pagination = require("../utils/pagination");
 const { Op } = require("sequelize");
 
@@ -24,6 +27,7 @@ const createDonationCheckoutService = async (input) => {
   const {
     donor_name,
     email,
+    member_id,
     phone,
     country,
     amount,
@@ -60,7 +64,7 @@ const createDonationCheckoutService = async (input) => {
     throw error;
   }
 
-  if (!/^[A-Za-z]{3}$/.test(currency)) {
+  if (typeof currency !== "string" || !/^[A-Za-z]{3}$/.test(currency)) {
     const error = new Error("Invalid currency.");
     error.statusCode = 400;
     throw error;
@@ -122,6 +126,7 @@ const createDonationCheckoutService = async (input) => {
 
   const attempt = await DonationCheckoutAttempt.create({
     reference_number: generateReference("CHK"),
+    member_id: member_id?.trim() || null,
     donor_name: donor_name.trim(),
     email: normalizedEmail,
     phone: phone?.trim() || null,
@@ -246,6 +251,195 @@ exports.createDonation = async (req, res) => {
   }
 };
 
+exports.createManualDonation = async (req, res) => {
+  const {
+    donor_name,
+    email,
+    member_id,
+    phone,
+    country,
+    amount,
+    currency = "CHF",
+    frequency = "one_time",
+    is_anonymous = false,
+    message,
+    payment_method,
+  } = req.body || {};
+
+  if (
+    typeof donor_name !== "string" ||
+    !donor_name.trim() ||
+    typeof email !== "string" ||
+    !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim()) ||
+    amount == null ||
+    !Number.isFinite(Number(amount)) ||
+    Number(amount) <= 0 ||
+    !Number.isSafeInteger(Math.round(Number(amount) * 100)) ||
+    Math.round(Number(amount) * 100) <= 0
+  ) {
+    return res.status(400).json({
+      success: false,
+      message: "Invalid donation details.",
+    });
+  }
+
+  if (!ALLOWED_FREQUENCIES.includes(frequency)) {
+    return res.status(400).json({
+      success: false,
+      message: "Please select one-time or monthly donation.",
+    });
+  }
+
+  if (typeof currency !== "string" || !/^[A-Za-z]{3}$/.test(currency)) {
+    return res.status(400).json({
+      success: false,
+      message: "Invalid currency.",
+    });
+  }
+
+  if (
+    (member_id != null &&
+      (typeof member_id !== "string" || member_id.trim().length > 6)) ||
+    (phone != null && typeof phone !== "string") ||
+    (country != null && typeof country !== "string") ||
+    (message != null && typeof message !== "string") ||
+    typeof is_anonymous !== "boolean"
+  ) {
+    return res.status(400).json({
+      success: false,
+      message: "Invalid donation details.",
+    });
+  }
+
+  try {
+    const paidAt = new Date();
+    const data = await db.sequelize.transaction(async (transaction) => {
+      const donation = await Donation.create(
+        {
+          reference_number: generateReference("DON"),
+          member_id: member_id?.trim() || null,
+          donor_name: donor_name.trim(),
+          email: email.trim().toLowerCase(),
+          phone: phone?.trim() || null,
+          country: country?.trim() || null,
+          amount: Number(amount).toFixed(2),
+          currency: currency.toUpperCase(),
+          frequency,
+          is_anonymous,
+          message: message?.trim() || null,
+          source: "admin",
+          is_manual: true,
+        },
+        { transaction },
+      );
+
+      const payment = await DonationPayment.create(
+        {
+          donation_id: donation.id,
+          member_id: donation.member_id,
+          payment_reference: generateReference("PAY"),
+          amount: donation.amount,
+          currency: donation.currency,
+          payment_type: "initial",
+          payment_status: "paid",
+          payment_method,
+          is_manual: true,
+          paid_at: paidAt,
+        },
+        { transaction },
+      );
+
+      return {
+        ...donation.toJSON(),
+        payments: [payment],
+      };
+    });
+
+    const payment = data.payments[0];
+    await sendEmailSafely(
+      sendDonationReceiptEmail,
+      {
+        toEmail: data.email,
+        donorName: data.donor_name,
+        referenceNumber: data.reference_number,
+        amount: payment.amount,
+        currency: payment.currency,
+        paymentMethod: payment.payment_method,
+        donationDate: paidAt.toLocaleDateString("en-GB", {
+          day: "2-digit",
+          month: "long",
+          year: "numeric",
+        }),
+      },
+      "donation receipt",
+    );
+
+    return res.status(201).json({
+      success: true,
+      message: "Manual donation created successfully.",
+      data,
+    });
+  } catch (error) {
+    console.error("Create Manual Donation Error:", error);
+
+    return res.status(500).json({
+      success: false,
+      message: "Failed to create manual donation.",
+    });
+  }
+};
+
+exports.updateManualDonationPayment = async (req, res) => {
+  const paymentId = Number(req.params.id);
+  const { payment_method, payment_status } = req.body || {};
+
+  if (!Number.isInteger(paymentId) || paymentId <= 0) {
+    return res.status(400).json({
+      success: false,
+      message: "A valid payment ID is required.",
+    });
+  }
+
+  if (payment_status != null && !["pending", "paid"].includes(payment_status)) {
+    return res.status(400).json({
+      success: false,
+      message: "Provide a valid manual payment type and payment status.",
+    });
+  }
+
+  try {
+    const payment = await DonationPayment.findByPk(paymentId);
+
+    if (!payment || !payment.is_manual) {
+      return res.status(404).json({
+        success: false,
+        message: "Manual donation payment not found.",
+      });
+    }
+
+    await payment.update({
+      payment_method,
+      ...(payment_status && {
+        payment_status,
+        paid_at: payment_status === "paid" ? new Date() : null,
+      }),
+    });
+
+    return res.status(200).json({
+      success: true,
+      message: "Manual donation payment updated successfully.",
+      data: payment,
+    });
+  } catch (error) {
+    console.error("Update Manual Donation Payment Error:", error);
+
+    return res.status(500).json({
+      success: false,
+      message: "Failed to update manual donation payment.",
+    });
+  }
+};
+
 exports.getMonthlyDonationDashboard = async (req, res) => {
   try {
     const currentYear = new Date().getFullYear();
@@ -257,6 +451,15 @@ exports.getMonthlyDonationDashboard = async (req, res) => {
       return res.status(400).json({
         success: false,
         message: "Please provide a valid year",
+      });
+    }
+
+    const currency = String(req.query.currency || "CHF").toUpperCase();
+
+    if (!/^[A-Z]{3}$/.test(currency)) {
+      return res.status(400).json({
+        success: false,
+        message: "Please provide a valid currency",
       });
     }
 
@@ -286,6 +489,7 @@ exports.getMonthlyDonationDashboard = async (req, res) => {
     // Successful payments only. Refunded payments are excluded.
     const paidWhere = {
       payment_status: "paid",
+      currency,
       paid_at: dateRange,
     };
 
@@ -293,6 +497,7 @@ exports.getMonthlyDonationDashboard = async (req, res) => {
     // updatedAt is an approximation until refunded_at is available.
     const refundWhere = {
       payment_status: "refunded",
+      currency,
       updatedAt: dateRange,
     };
 
@@ -360,6 +565,7 @@ exports.getMonthlyDonationDashboard = async (req, res) => {
       Donation.count({
         where: {
           frequency: "one_time",
+          currency,
           createdAt: dateRange,
         },
       }),
@@ -368,6 +574,7 @@ exports.getMonthlyDonationDashboard = async (req, res) => {
       Donation.count({
         where: {
           frequency: "monthly",
+          currency,
           createdAt: dateRange,
         },
       }),
@@ -375,6 +582,7 @@ exports.getMonthlyDonationDashboard = async (req, res) => {
       Donation.count({
         where: {
           frequency: "monthly",
+          currency,
           subscription_status: "active",
         },
       }),
@@ -422,7 +630,7 @@ exports.getMonthlyDonationDashboard = async (req, res) => {
     return res.status(200).json({
       success: true,
       year,
-      currency: "CHF",
+      currency,
 
       summary: {
         total_collected: grossAmount,
@@ -468,6 +676,7 @@ exports.getDonations = async (req, res) => {
       subscription_status,
       source,
       country,
+      member_id,
       month,
       year,
       sort_by = "created_at",
@@ -492,6 +701,9 @@ exports.getDonations = async (req, res) => {
     }
     if (source) where.source = source;
     if (country) where.country = country;
+    if (member_id) {
+      where.member_id = member_id.trim();
+    }
 
     let startDate;
     let endDate;
@@ -560,6 +772,8 @@ exports.getDonations = async (req, res) => {
             "payment_type",
             "payment_status",
             "payment_method",
+            "payment_method",
+            "is_manual",
             "paid_at",
             "created_at",
           ],
@@ -590,6 +804,61 @@ exports.getDonations = async (req, res) => {
   }
 };
 
+exports.getDonationsByMemberId = async (req, res) => {
+  try {
+    const memberId = req.params.member_id?.trim();
+
+    if (!memberId || memberId.length > 6) {
+      return res.status(400).json({
+        success: false,
+        message: "A valid member ID is required.",
+      });
+    }
+
+    const donations = await Donation.findAll({
+      where: {
+        member_id: memberId,
+      },
+      include: [
+        {
+          model: DonationPayment,
+          as: "payments",
+          attributes: [
+            "id",
+            "member_id",
+            "payment_reference",
+            "amount",
+            "currency",
+            "payment_type",
+            "payment_status",
+            "payment_method",
+            "is_manual",
+            "paid_at",
+            "receipt_url",
+            "created_at",
+          ],
+          separate: true,
+          order: [["created_at", "DESC"]],
+        },
+      ],
+      order: [["created_at", "DESC"]],
+    });
+
+    return res.status(200).json({
+      success: true,
+      message: "Member donations fetched successfully.",
+      data: donations,
+    });
+  } catch (error) {
+    console.error("Get Member Donations Error:", error);
+
+    return res.status(500).json({
+      success: false,
+      message: "Failed to fetch member donations.",
+    });
+  }
+};
+
 exports.getDonationById = async (req, res) => {
   try {
     const { id } = req.params;
@@ -614,6 +883,7 @@ exports.getDonationById = async (req, res) => {
             "payment_type",
             "payment_status",
             "payment_method",
+            "is_manual",
             "paid_at",
             "created_at",
           ],

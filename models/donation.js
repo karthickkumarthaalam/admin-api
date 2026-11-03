@@ -13,6 +13,11 @@ module.exports = (sequelize, DataTypes) => {
         unique: true,
       },
 
+      member_id: {
+        type: DataTypes.STRING(6),
+        allowNull: true,
+      },
+
       donor_name: {
         type: DataTypes.STRING,
         allowNull: false,
@@ -67,6 +72,12 @@ module.exports = (sequelize, DataTypes) => {
         defaultValue: "web",
       },
 
+      is_manual: {
+        type: DataTypes.BOOLEAN,
+        allowNull: false,
+        defaultValue: false,
+      },
+
       subscription_status: {
         type: DataTypes.ENUM(
           "active",
@@ -85,6 +96,11 @@ module.exports = (sequelize, DataTypes) => {
 
       stripe_subscription_id: {
         type: DataTypes.STRING,
+        allowNull: true,
+      },
+
+      current_period_end: {
+        type: DataTypes.DATE,
         allowNull: true,
       },
     },

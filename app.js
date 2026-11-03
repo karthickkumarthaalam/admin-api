@@ -18,6 +18,9 @@ startPackageExpiryChecker();
 const startFlashNewsExpiryCron = require("./jobs/flashNewsExpiryCron");
 startFlashNewsExpiryCron();
 
+const startDonationSubscriptionReminderCron = require("./jobs/donationSubscriptionReminderCron");
+startDonationSubscriptionReminderCron();
+
 const app = express();
 const server = http.createServer(app);
 

@@ -171,6 +171,10 @@ db.DonationCheckoutAttempt = require("./donationCheckoutAttempt")(
   Sequelize,
 );
 db.DonationPayment = require("./donationPayment")(sequelize, Sequelize);
+db.DonationSubscriptionReminder = require("./donationSubscriptionReminder")(
+  sequelize,
+  Sequelize,
+);
 
 //Sponsors
 db.Sponsor = require("./sponsor")(sequelize, Sequelize);
