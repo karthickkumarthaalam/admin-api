@@ -4,6 +4,7 @@ const radioProgramController = require("../controllers/radioProgramController");
 const { authenticateToken } = require("../middlewares/authMiddleware");
 
 router.get("/live-program", radioProgramController.getCurrentProgram);
+router.get("/today-programs", radioProgramController.getTodayPrograms);
 router.post("/", authenticateToken, radioProgramController.createRadioProgram);
 router.get("/", authenticateToken, radioProgramController.getAllRadioPrograms);
 router.get(

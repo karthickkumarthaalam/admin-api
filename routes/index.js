@@ -34,6 +34,7 @@ router.use("/program-category", require("./programCategoryRoutes"));
 router.use("/departments", require("./departmentRoutes"));
 router.use("/system-user", require("./systemUserRoutes"));
 router.use("/radio-program", require("./radioProgramRoutes"));
+router.use("/special-shows", require("./specialShowsRoutes"));
 router.use("/program-question", require("./programQuestionRoutes"));
 router.use("/flash-news", require("./flashNewsRoutes"));
 

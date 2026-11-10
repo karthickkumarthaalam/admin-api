@@ -278,77 +278,113 @@ exports.deleteRadioProgram = async (req, res) => {
   }
 };
 
+exports.getTodayPrograms = async (req, res) => {
+  try {
+    const timeZone = "Europe/Zurich";
+    const nowCH = moment().tz(timeZone);
+    const today = nowCH.format("dddd");
+
+    const programs = await RadioProgram.findAll({
+      where: {
+        status: "active",
+        [Op.and]: Sequelize.where(
+          Sequelize.fn("FIND_IN_SET", today, Sequelize.col("broadcast_days")),
+          { [Op.gt]: 0 },
+        ),
+      },
+      include: [
+        {
+          model: ProgramCategory,
+          as: "program_category",
+        },
+        {
+          model: SystemUsers,
+          as: "system_users",
+        },
+      ],
+      order: [[Sequelize.col("program_category.start_time"), "ASC"]],
+    });
+
+    return res.status(200).json({
+      message: "Today's programs fetched successfully",
+      day: today,
+      date: nowCH.format("YYYY-MM-DD"),
+      count: programs.length,
+      programs,
+    });
+  } catch (error) {
+    console.error("getTodayPrograms error:", error);
+
+    return res.status(500).json({
+      message: "Failed to fetch today's programs",
+      error: error.message,
+    });
+  }
+};
+
 exports.getCurrentProgram = async (req, res) => {
   try {
-    const nowCH = moment().tz("Europe/Zurich");
+    const timezone = "Europe/Zurich";
+    const nowCH = moment().tz(timezone);
     const currentTime = nowCH.format("HH:mm:ss");
+    const today = nowCH.format("dddd");
 
-    // Current running program
-    const program = await RadioProgram.findOne({
+    const getBroadcastDays = (days) =>
+      (days || "").split(",").map((day) => day.trim());
+
+    const programs = await RadioProgram.findAll({
+      where: { status: "active" },
       include: [
         { model: ProgramCategory, as: "program_category" },
         { model: SystemUsers, as: "system_users" },
         { model: RadioStation, as: "radio_station" },
       ],
-      where: {
-        status: "active",
-        [Op.or]: [
-          // Normal case: start <= now <= end
-          {
-            [Op.and]: [
-              Sequelize.where(
-                Sequelize.col("program_category.start_time"),
-                "<=",
-                currentTime,
-              ),
-              Sequelize.where(
-                Sequelize.col("program_category.end_time"),
-                ">=",
-                currentTime,
-              ),
-            ],
-          },
-          // Midnight wrap: start > end, so now is after start or before end
-          {
-            [Op.and]: [
-              Sequelize.where(
-                Sequelize.col("program_category.start_time"),
-                ">",
-                Sequelize.col("program_category.end_time"),
-              ),
-              {
-                [Op.or]: [
-                  Sequelize.where(
-                    Sequelize.col("program_category.start_time"),
-                    "<=",
-                    currentTime,
-                  ),
-                  Sequelize.where(
-                    Sequelize.col("program_category.end_time"),
-                    ">=",
-                    currentTime,
-                  ),
-                ],
-              },
-            ],
-          },
-        ],
-      },
-      order: [[Sequelize.col("program_category.start_time"), "ASC"]],
     });
 
-    if (!program) {
-      return res.status(404).json({ message: "No program currently running" });
-    }
+    const currentProgram = programs.find((program) => {
+      const category = program.program_category;
 
-    const today = nowCH.format("YYYY-MM-DD");
+      if (!category) return false;
+
+      const broadcastDays = getBroadcastDays(program.broadcast_days);
+      const startTime = category.start_time;
+      const endTime = category.end_time;
+
+      const isTodayScheduled = broadcastDays.includes(today);
+
+      if (startTime <= endTime) {
+        return (
+          isTodayScheduled && currentTime >= startTime && currentTime < endTime
+        );
+      }
+
+      if (currentTime >= startTime) {
+        return isTodayScheduled;
+      }
+
+      if (currentTime < endTime) {
+        const yesterday = nowCH.clone().subtract(1, "day").format("dddd");
+
+        return broadcastDays.includes(yesterday);
+      }
+
+      return false;
+    });
+
+    if (!currentProgram) {
+      return res.status(404).json({
+        message: "No program currently running",
+      });
+    }
 
     const flashNews = await FlashNews.findAll({
       include: [
         {
           model: ProgramCategory,
           as: "categories",
-          where: { id: program.program_category.id },
+          where: {
+            id: currentProgram.program_category.id,
+          },
           attributes: [],
           through: { attributes: [] },
         },
@@ -366,61 +402,29 @@ exports.getCurrentProgram = async (req, res) => {
           {
             [Op.or]: [
               { start_date: null },
-              { start_date: { [Op.lte]: today } },
+              { start_date: { [Op.lte]: nowCH.format("YYYY-MM-DD") } },
             ],
           },
           {
-            [Op.or]: [{ end_date: null }, { end_date: { [Op.gte]: today } }],
+            [Op.or]: [
+              { end_date: null },
+              { end_date: { [Op.gte]: nowCH.format("YYYY-MM-DD") } },
+            ],
           },
         ],
       },
       order: [["createdAt", "DESC"]],
     });
 
-    // Minutes left
-    let endTime = moment.tz(
-      program.program_category.end_time,
-      "HH:mm:ss",
-      "Europe/Zurich",
-    );
-    if (endTime.isBefore(nowCH)) {
-      endTime.add(1, "day");
-    }
-    const minutesLeft = endTime.diff(nowCH, "minutes");
-
-    // Next program (including next day wrap-around)
-    let nextProgram = await RadioProgram.findOne({
-      include: [{ model: ProgramCategory, as: "program_category" }],
-      where: {
-        status: "active",
-        [Op.and]: [
-          Sequelize.where(
-            Sequelize.col("program_category.start_time"),
-            ">",
-            program.program_category.start_time,
-          ),
-        ],
-      },
-      order: [[Sequelize.col("program_category.start_time"), "ASC"]],
-    });
-
-    if (!nextProgram) {
-      // Wrap to the first program of the next day
-      nextProgram = await RadioProgram.findOne({
-        include: [{ model: ProgramCategory, as: "program_category" }],
-        where: { status: "active" },
-        order: [[Sequelize.col("program_category.start_time"), "ASC"]],
-      });
-    }
-
-    res.json({
-      current: program,
-      next: nextProgram || null,
+    return res.json({
+      current: currentProgram,
       flash_news: flashNews,
-      minutesLeft,
     });
   } catch (error) {
-    console.error(error);
-    res.status(500).json({ message: "Error fetching current program" });
+    console.error("getCurrentProgram error:", error);
+
+    return res.status(500).json({
+      message: "Error fetching current program",
+    });
   }
 };
