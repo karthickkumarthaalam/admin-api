@@ -57,6 +57,7 @@ router.get(
 /*-----------------
  #Public route
 -------------------*/
+router.get("/browse", podcastController.getPodcastBrowseFeed);
 router.get("/", podcastController.getAllPodcasts);
 router.get("/:id", podcastController.getPodcastById);
 

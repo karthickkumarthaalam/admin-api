@@ -570,6 +570,204 @@ exports.getAllPodcasts = async (req, res) => {
   }
 };
 
+exports.getPodcastBrowseFeed = async (req, res) => {
+  const parsePositiveInteger = (value, fallback, maximum) => {
+    if (value === undefined) return fallback;
+
+    const parsed = Number(value);
+    if (!Number.isInteger(parsed) || parsed < 1 || parsed > maximum) {
+      return null;
+    }
+
+    return parsed;
+  };
+
+  try {
+    const categoryId =
+      req.query.category_id === undefined
+        ? null
+        : parsePositiveInteger(
+            req.query.category_id,
+            null,
+            Number.MAX_SAFE_INTEGER,
+          );
+
+    if (req.query.category_id !== undefined && categoryId === null) {
+      return res.status(400).json({
+        status: "error",
+        message: "category_id must be a positive integer",
+      });
+    }
+
+    if (categoryId !== null) {
+      const page = parsePositiveInteger(
+        req.query.page,
+        1,
+        Number.MAX_SAFE_INTEGER,
+      );
+      const limit = parsePositiveInteger(req.query.limit, 5, 50);
+
+      if (page === null || limit === null) {
+        return res.status(400).json({
+          status: "error",
+          message:
+            "page and limit must be positive integers; limit cannot exceed 50",
+        });
+      }
+
+      const category = await db.PodcastCategory.findByPk(categoryId, {
+        attributes: ["id", "name", "image_url", "description"],
+      });
+
+      if (!category) {
+        return res.status(404).json({
+          status: "error",
+          message: "Podcast category not found",
+        });
+      }
+
+      const podcasts = await Podcast.findAndCountAll({
+        where: {
+          category_id: categoryId,
+          status: "approved",
+        },
+        order: [
+          ["date", "DESC"],
+          ["id", "DESC"],
+        ],
+        limit,
+        offset: (page - 1) * limit,
+      });
+      const totalPages = Math.ceil(podcasts.count / limit);
+
+      return res.status(200).json({
+        status: "success",
+        message: "Category podcasts fetched successfully",
+        data: {
+          category,
+          podcasts: podcasts.rows,
+          pagination: {
+            totalRecords: podcasts.count,
+            totalPages,
+            currentPage: page,
+            perPage: limit,
+            hasNextPage: page < totalPages,
+          },
+        },
+      });
+    }
+
+    const categoryPage = parsePositiveInteger(
+      req.query.categoryPage,
+      1,
+      Number.MAX_SAFE_INTEGER,
+    );
+    const categoryLimit = parsePositiveInteger(req.query.categoryLimit, 10, 50);
+    const podcastLimit = parsePositiveInteger(req.query.podcastLimit, 5, 50);
+
+    if (
+      categoryPage === null ||
+      categoryLimit === null ||
+      podcastLimit === null
+    ) {
+      return res.status(400).json({
+        status: "error",
+        message:
+          "categoryPage, categoryLimit, and podcastLimit must be positive integers; limits cannot exceed 50",
+      });
+    }
+
+    const [latestPodcasts, categories] = await Promise.all([
+      Podcast.findAll({
+        where: { status: "approved" },
+        order: [
+          ["date", "DESC"],
+          ["id", "DESC"],
+        ],
+        limit: 5,
+      }),
+      db.PodcastCategory.findAndCountAll({
+        attributes: ["id", "name", "image_url", "description"],
+        include: [
+          {
+            model: Podcast,
+            as: "podcasts",
+            where: { status: "approved" },
+            required: false,
+            separate: true,
+            limit: podcastLimit,
+            order: [
+              ["date", "DESC"],
+              ["id", "DESC"],
+            ],
+          },
+        ],
+        order: [["id", "ASC"]],
+        limit: categoryLimit,
+        offset: (categoryPage - 1) * categoryLimit,
+      }),
+    ]);
+
+    const categoryIds = categories.rows.map((category) => category.id);
+    const categoryPodcastCounts =
+      categoryIds.length > 0
+        ? await Podcast.count({
+            where: {
+              category_id: { [Op.in]: categoryIds },
+              status: "approved",
+            },
+            group: ["category_id"],
+          })
+        : [];
+    const podcastCountByCategory = new Map(
+      categoryPodcastCounts.map((count) => [
+        Number(count.category_id),
+        Number(count.count),
+      ]),
+    );
+
+    const totalPages = Math.ceil(categories.count / categoryLimit);
+
+    return res.status(200).json({
+      status: "success",
+      message: "Podcast browse feed fetched successfully",
+      data: {
+        latestPodcasts,
+        categories: categories.rows.map((category) => {
+          const podcastCount = podcastCountByCategory.get(category.id) || 0;
+          const categoryPodcasts = category.get("podcasts") || [];
+
+          return {
+            ...category.toJSON(),
+            pagination: {
+              totalRecords: podcastCount,
+              totalPages: Math.ceil(podcastCount / podcastLimit),
+              currentPage: 1,
+              perPage: podcastLimit,
+              hasNextPage: podcastCount > categoryPodcasts.length,
+            },
+          };
+        }),
+        pagination: {
+          categories: {
+            totalRecords: categories.count,
+            totalPages,
+            currentPage: categoryPage,
+            perPage: categoryLimit,
+            hasNextPage: categoryPage < totalPages,
+          },
+        },
+      },
+    });
+  } catch (error) {
+    return res.status(500).json({
+      status: "error",
+      message: "Failed to fetch podcast browse feed",
+      error: error.message,
+    });
+  }
+};
+
 exports.getPodcastById = async (req, res) => {
   try {
     const podcast = await Podcast.findByPk(req.params.id, {
