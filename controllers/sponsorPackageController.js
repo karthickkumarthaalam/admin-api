@@ -1,104 +1,68 @@
 const { Op } = require("sequelize");
 const db = require("../models");
-const slugify = require("../utils/slugify");
 const pagination = require("../utils/pagination");
-const { SponsorPackage, SponsorBenefit, SponsorPackageBenefit } = db;
+const { SponsorPackage } = db;
+
+const isValidFeatures = (features) =>
+  Array.isArray(features) &&
+  features.every(
+    (feature) => typeof feature === "string" && feature.trim().length > 0,
+  );
+
+const isValidPrice = (price) =>
+  price !== null &&
+  price !== undefined &&
+  String(price).trim() !== "" &&
+  Number.isFinite(Number(price)) &&
+  Number(price) >= 0;
 
 exports.createPackage = async (req, res) => {
-  const transaction = await db.sequelize.transaction();
   try {
     const {
-      name,
-      description,
-      monthly_price,
-      yearly_price,
+      title,
+      subtitle = null,
+      description = null,
+      price,
+      contact_us = false,
       currency = "CHF",
       status = "inactive",
       display_order = 1,
-      benefits = [],
+      features = [],
     } = req.body;
 
-    if (!name || monthly_price == null || yearly_price == null) {
-      await transaction.rollback();
+    if (!title || !String(title).trim() || !isValidPrice(price)) {
       return res.status(400).json({
-        message: "Name, monthly price and yearly price are required",
+        message: "Title and a valid price are required",
       });
     }
 
-    const slug = slugify(name);
+    if (!isValidFeatures(features)) {
+      return res.status(400).json({
+        message: "Features must be an array of non-empty strings",
+      });
+    }
 
-    const exisitingPackage = await SponsorPackage.findOne({
-      where: {
-        slug,
-      },
-      transaction,
+    if (!["active", "inactive"].includes(status)) {
+      return res.status(400).json({ message: "Valid status is required" });
+    }
+
+    const sponsorPackage = await SponsorPackage.create({
+      title: String(title).trim(),
+      subtitle,
+      description,
+      price,
+      contact_us,
+      currency,
+      status,
+      display_order,
+      features,
     });
-
-    if (exisitingPackage) {
-      await transaction.rollback();
-
-      return res.status(409).json({
-        message: "A package with this name already exists",
-      });
-    }
-
-    if (benefits.length > 0) {
-      const benefitIds = benefits.map((benefit) => benefit.benefit_id);
-
-      const existingBenefits = await SponsorBenefit.findAll({
-        where: {
-          id: {
-            [Op.in]: benefitIds,
-          },
-          status: "active",
-        },
-        transaction,
-      });
-
-      if (existingBenefits.length !== benefitIds.length) {
-        await transaction.rollback();
-
-        return res.status(400).json({
-          message: "One or more selected benefits are invalid",
-        });
-      }
-    }
-
-    const sponsorPackage = await SponsorPackage.create(
-      {
-        name,
-        slug,
-        description,
-        monthly_price,
-        yearly_price,
-        currency,
-        status,
-        display_order,
-      },
-      { transaction },
-    );
-
-    if (benefits.length > 0) {
-      const packageBenefits = benefits.map((benefit, index) => ({
-        sponsor_package_id: sponsorPackage.id,
-        benefit_id: benefit.benefit_id,
-        value: benefit.value ?? null,
-        display_order: benefit.display_order ?? index + 1,
-      }));
-
-      await SponsorPackageBenefit.bulkCreate(packageBenefits, {
-        transaction,
-      });
-    }
-
-    await transaction.commit();
 
     return res.status(201).json({
       message: "Package created successfully",
+      data: sponsorPackage,
     });
   } catch (error) {
-    await transaction.rollback();
-
     return res.status(500).json({
       message: "Error creating package",
       error: error.message,
@@ -110,7 +74,6 @@ exports.getAllPackages = async (req, res) => {
   try {
     const page = parseInt(req.query.page || 1, 10);
     const limit = parseInt(req.query.limit || 10, 10);
-
     const whereCondition = {};
 
     if (req.query.status) {
@@ -119,16 +82,9 @@ exports.getAllPackages = async (req, res) => {
 
     if (req.query.search) {
       whereCondition[Op.or] = [
-        {
-          name: {
-            [Op.like]: `%${req.query.search}%`,
-          },
-        },
-        {
-          description: {
-            [Op.like]: `%${req.query.search}%`,
-          },
-        },
+        { title: { [Op.like]: `%${req.query.search}%` } },
+        { subtitle: { [Op.like]: `%${req.query.search}%` } },
+        { description: { [Op.like]: `%${req.query.search}%` } },
       ];
     }
 
@@ -136,15 +92,6 @@ exports.getAllPackages = async (req, res) => {
       page,
       limit,
       where: whereCondition,
-      include: [
-        {
-          model: SponsorBenefit,
-          as: "benefits",
-          through: {
-            attributes: ["value", "display_order"],
-          },
-        },
-      ],
       order: [["display_order", "ASC"]],
     });
 
@@ -163,23 +110,10 @@ exports.getAllPackages = async (req, res) => {
 
 exports.getPackageById = async (req, res) => {
   try {
-    const { id } = req.params;
-    const sponsorPackage = await SponsorPackage.findByPk(id, {
-      include: [
-        {
-          model: SponsorBenefit,
-          as: "benefits",
-          through: {
-            attributes: ["value", "display_order"],
-          },
-        },
-      ],
-    });
+    const sponsorPackage = await SponsorPackage.findByPk(req.params.id);
 
     if (!sponsorPackage) {
-      return res.status(404).json({
-        message: "Package not found",
-      });
+      return res.status(404).json({ message: "Package not found" });
     }
 
     return res.status(200).json({
@@ -195,122 +129,61 @@ exports.getPackageById = async (req, res) => {
 };
 
 exports.updatePackage = async (req, res) => {
-  const { id } = req.params;
-
-  const transaction = await db.sequelize.transaction();
-
   try {
-    const sponsorPackage = await SponsorPackage.findByPk(id, {
-      transaction,
-    });
+    const sponsorPackage = await SponsorPackage.findByPk(req.params.id);
 
     if (!sponsorPackage) {
-      await transaction.rollback();
-
-      return res.status(404).json({
-        message: "Package not found",
-      });
+      return res.status(404).json({ message: "Package not found" });
     }
 
     const {
-      name,
+      title,
+      subtitle,
       description,
-      monthly_price,
-      yearly_price,
+      price,
+      contact_us,
       currency,
       status,
       display_order,
-      benefits,
+      features,
     } = req.body;
 
-    sponsorPackage.name = name ?? sponsorPackage.name;
-    sponsorPackage.description = description ?? sponsorPackage.description;
-    sponsorPackage.monthly_price =
-      monthly_price ?? sponsorPackage.monthly_price;
-    sponsorPackage.yearly_price = yearly_price ?? sponsorPackage.yearly_price;
-    sponsorPackage.currency = currency ?? sponsorPackage.currency;
-    sponsorPackage.status = status ?? sponsorPackage.status;
-    sponsorPackage.display_order =
-      display_order ?? sponsorPackage.display_order;
-
-    if (name) {
-      const slug = slugify(name);
-
-      const existingPackage = await SponsorPackage.findOne({
-        where: {
-          slug,
-          id: {
-            [Op.ne]: id,
-          },
-        },
-        transaction,
-      });
-
-      if (existingPackage) {
-        await transaction.rollback();
-
-        return res.status(409).json({
-          message: "A package with this name already exists",
-        });
-      }
-
-      sponsorPackage.slug = slug;
+    if (title !== undefined && (!String(title).trim() || title === null)) {
+      return res.status(400).json({ message: "Title cannot be empty" });
     }
 
-    await sponsorPackage.save({ transaction });
-
-    if (benefits !== undefined) {
-      if (benefits.length > 0) {
-        const benefitIds = benefits.map((benefit) => benefit.benefit_id);
-
-        const existingBenefits = await SponsorBenefit.findAll({
-          where: {
-            id: {
-              [Op.in]: benefitIds,
-            },
-            status: "active",
-          },
-          transaction,
-        });
-
-        if (existingBenefits.length !== benefitIds.length) {
-          await transaction.rollback();
-
-          return res.status(400).json({
-            message: "One or more selected benefits are invalid",
-          });
-        }
-      }
-
-      await SponsorPackageBenefit.destroy({
-        where: {
-          sponsor_package_id: id,
-        },
-        transaction,
-      });
-
-      if (benefits.length > 0) {
-        const packageBenefits = benefits.map((benefit, index) => ({
-          sponsor_package_id: id,
-          benefit_id: benefit.benefit_id,
-          value: benefit.value ?? null,
-          display_order: benefit.display_order ?? index + 1,
-        }));
-
-        await SponsorPackageBenefit.bulkCreate(packageBenefits, {
-          transaction,
-        });
-      }
+    if (price !== undefined && !isValidPrice(price)) {
+      return res.status(400).json({ message: "A valid price is required" });
     }
 
-    await transaction.commit();
+    if (features !== undefined && !isValidFeatures(features)) {
+      return res.status(400).json({
+        message: "Features must be an array of non-empty strings",
+      });
+    }
+
+    if (status !== undefined && !["active", "inactive"].includes(status)) {
+      return res.status(400).json({ message: "Valid status is required" });
+    }
+
+    if (title !== undefined) sponsorPackage.title = String(title).trim();
+    if (subtitle !== undefined) sponsorPackage.subtitle = subtitle;
+    if (description !== undefined) sponsorPackage.description = description;
+    if (price !== undefined) sponsorPackage.price = price;
+    if (contact_us !== undefined) sponsorPackage.contact_us = contact_us;
+    if (currency !== undefined) sponsorPackage.currency = currency;
+    if (status !== undefined) sponsorPackage.status = status;
+    if (display_order !== undefined)
+      sponsorPackage.display_order = display_order;
+    if (features !== undefined) sponsorPackage.features = features;
+
+    await sponsorPackage.save();
 
     return res.status(200).json({
       message: "Package updated successfully",
+      data: sponsorPackage,
     });
   } catch (error) {
-    await transaction.rollback();
-
     return res.status(500).json({
       message: "Error updating package",
       error: error.message,
@@ -320,25 +193,19 @@ exports.updatePackage = async (req, res) => {
 
 exports.updatePackageStatus = async (req, res) => {
   try {
-    const { id } = req.params;
     const { status } = req.body;
 
-    if (!status || !["active", "inactive"].includes(status)) {
-      return res.status(400).json({
-        message: "Valid status is required",
-      });
+    if (!["active", "inactive"].includes(status)) {
+      return res.status(400).json({ message: "Valid status is required" });
     }
 
-    const sponsorPackage = await SponsorPackage.findByPk(id);
+    const sponsorPackage = await SponsorPackage.findByPk(req.params.id);
 
     if (!sponsorPackage) {
-      return res.status(404).json({
-        message: "Package not found",
-      });
+      return res.status(404).json({ message: "Package not found" });
     }
 
     sponsorPackage.status = status;
-
     await sponsorPackage.save();
 
     return res.status(200).json({
@@ -355,21 +222,15 @@ exports.updatePackageStatus = async (req, res) => {
 
 exports.deletePackage = async (req, res) => {
   try {
-    const { id } = req.params;
-
-    const sponsorPackage = await SponsorPackage.findByPk(id);
+    const sponsorPackage = await SponsorPackage.findByPk(req.params.id);
 
     if (!sponsorPackage) {
-      return res.status(404).json({
-        message: "Package not found",
-      });
+      return res.status(404).json({ message: "Package not found" });
     }
 
     await sponsorPackage.destroy();
 
-    res.status(200).json({
-      message: "Package deleted successfully",
-    });
+    return res.status(200).json({ message: "Package deleted successfully" });
   } catch (error) {
     return res.status(500).json({
       message: "Error deleting package",

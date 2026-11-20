@@ -4,24 +4,37 @@ const router = express.Router();
 
 const sponsorController = require("../controllers/sponsorController");
 
-const { authenticateToken } = require("../middlewares/authMiddleware");
+const {
+  authenticateToken,
+  verifyToken,
+} = require("../middlewares/authMiddleware");
 
 const uploadImage = require("../middlewares/uploadImages");
 
-router.get("/", sponsorController.getAllSponsors);
-
-router.get("/:id", sponsorController.getSponsorById);
-
-router.use(authenticateToken);
-
 router.post(
-  "/create",
+  "/member",
+  verifyToken,
   uploadImage("uploads/sponsors", {
     mode: "fields",
     fieldsConfig: [{ name: "logo", maxCount: 1 }],
   }),
-  sponsorController.createSponsor,
+  sponsorController.createMemberSponsorship,
 );
+
+router.use(authenticateToken);
+
+router.post(
+  "/",
+  uploadImage("uploads/sponsors", {
+    mode: "fields",
+    fieldsConfig: [{ name: "logo", maxCount: 1 }],
+  }),
+  sponsorController.createSponsorSponsorship,
+);
+
+router.get("/", sponsorController.getAllSponsors);
+
+router.get("/:id", sponsorController.getSponsorById);
 
 router.patch(
   "/:id",

@@ -37,10 +37,6 @@ app.use(
 
 app.use("/api/payments/webhook", require("./routes/webhookRoutes"));
 app.use("/api/donations/webhook", require("./routes/donationWebhookRoutes"));
-app.use(
-  "/api/sponsorships/webhook",
-  require("./routes/sponsorshipWebhookRoutes"),
-);
 
 app.use(express.json());
 app.use(express.urlencoded({ extended: true }));

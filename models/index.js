@@ -180,11 +180,6 @@ db.DonationSubscriptionReminder = require("./donationSubscriptionReminder")(
 //Sponsors
 db.Sponsor = require("./sponsor")(sequelize, Sequelize);
 db.SponsorPackage = require("./sponsorPackage")(sequelize, Sequelize);
-db.SponsorBenefit = require("./sponsorBenefit")(sequelize, Sequelize);
-db.SponsorPackageBenefit = require("./sponsorPackageBenefit")(
-  sequelize,
-  Sequelize,
-);
 db.Sponsorship = require("./sponsorship")(sequelize, Sequelize);
 db.SponsorshipPayment = require("./sponsorshipPayment")(sequelize, Sequelize);
 

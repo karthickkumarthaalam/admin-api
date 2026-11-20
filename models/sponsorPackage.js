@@ -8,15 +8,14 @@ module.exports = (sequelize, DataTypes) => {
         primaryKey: true,
       },
 
-      name: {
+      title: {
         type: DataTypes.STRING,
         allowNull: false,
       },
 
-      slug: {
+      subtitle: {
         type: DataTypes.STRING,
-        allowNull: false,
-        unique: true,
+        allowNull: true,
       },
 
       description: {
@@ -24,14 +23,27 @@ module.exports = (sequelize, DataTypes) => {
         allowNull: true,
       },
 
-      monthly_price: {
+      price: {
         type: DataTypes.DECIMAL(10, 2),
         allowNull: false,
       },
 
-      yearly_price: {
-        type: DataTypes.DECIMAL(10, 2),
+      contact_us: {
+        type: DataTypes.BOOLEAN,
         allowNull: false,
+        defaultValue: false,
+      },
+
+      features: {
+        type: DataTypes.TEXT,
+        allowNull: true,
+        get() {
+          const value = this.getDataValue("features");
+          return value ? JSON.parse(value) : [];
+        },
+        set(value) {
+          this.setDataValue("features", JSON.stringify(value));
+        },
       },
 
       currency: {
@@ -66,12 +78,6 @@ module.exports = (sequelize, DataTypes) => {
       as: "sponsorships",
     });
 
-    SponsorPackage.belongsToMany(models.SponsorBenefit, {
-      through: models.SponsorPackageBenefit,
-      foreignKey: "sponsor_package_id",
-      otherKey: "benefit_id",
-      as: "benefits",
-    });
   };
 
   return SponsorPackage;

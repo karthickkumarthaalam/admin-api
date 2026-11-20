@@ -1868,11 +1868,10 @@ const sendSponsorshipEmail = async ({
   sponsorName,
   packageName,
   amount,
+  amountPaid,
+  amountDue,
   currency,
-  billingInterval,
-  status,
-  paymentReference,
-  detail,
+  paymentStatus,
 }) => {
   const safe = (value) =>
     String(value ?? "—").replace(
@@ -1886,22 +1885,56 @@ const sendSponsorshipEmail = async ({
           "'": "&#39;",
         })[char],
     );
-  const subject = `Your Thaalam sponsorship ${status}`;
+  const subject = "Your Thaalam sponsorship is confirmed";
   const htmlContent = emailLayout(`
     <p>Dear ${safe(sponsorName)},</p>
-    <p>This is an update about your sponsorship.</p>
+    <p>Your sponsorship has been created successfully. Here are the details:</p>
     <table cellpadding="8" cellspacing="0" style="border-collapse:collapse;width:100%;">
-      <tr><td><strong>Status</strong></td><td>${safe(status)}</td></tr>
       <tr><td><strong>Package</strong></td><td>${safe(packageName)}</td></tr>
-      <tr><td><strong>Amount</strong></td><td>${safe(currency)} ${safe(amount)} / ${safe(billingInterval)}</td></tr>
-      <tr><td><strong>Reference</strong></td><td>${safe(paymentReference)}</td></tr>
+      <tr><td><strong>Total amount</strong></td><td>${safe(currency)} ${safe(amount)}</td></tr>
+      <tr><td><strong>Amount received</strong></td><td>${safe(currency)} ${safe(amountPaid)}</td></tr>
+      <tr><td><strong>Balance due</strong></td><td>${safe(currency)} ${safe(amountDue)}</td></tr>
+      <tr><td><strong>Payment status</strong></td><td>${safe(paymentStatus)}</td></tr>
     </table>
-    ${detail ? `<p>${safe(detail)}</p>` : ""}
     <p>Thank you for supporting Thaalam Media.</p>
   `);
   return sendEmail({
     toEmail,
     subject,
+    htmlContent,
+    attachments: [logoAttachment],
+  });
+};
+
+const sendSponsorRegistrationThankYouEmail = async ({
+  toEmail,
+  sponsorName,
+}) => {
+  const safeSponsorName = String(sponsorName ?? "—").replace(
+    /[&<>"']/g,
+    (char) =>
+      ({
+        "&": "&amp;",
+        "<": "&lt;",
+        ">": "&gt;",
+        '"': "&quot;",
+        "'": "&#39;",
+      })[char],
+  );
+  const htmlContent = emailLayout(`
+    <h2 style="margin:0 0 16px 0;color:#111111;">Thank You for Registering as a Sponsor</h2>
+    <p style="font-size:15px;line-height:26px;color:#444;">Dear <strong>${safeSponsorName}</strong>,</p>
+    <p style="font-size:15px;line-height:26px;color:#444;">Thank you for registering as a sponsor with <strong>Thaalam Media</strong>. We have received your registration and appreciate your support.</p>
+    <div style="background:#fff7f7;border-radius:6px;padding:16px;margin:20px 0;">
+      <p style="margin:0 0 6px 0;"><strong>Current Status:</strong> <span style="color:#cc0000;">Pending Review</span></p>
+      <p style="margin:0;font-size:13px;color:#666;">Our team will review your registration and contact you with an update.</p>
+    </div>
+    <p style="margin-top:24px;">Warm regards,<br/><strong>Thaalam Media GmbH</strong></p>
+  `);
+
+  return sendEmail({
+    toEmail,
+    subject: "Thank you for your sponsor registration",
     htmlContent,
     attachments: [logoAttachment],
   });
@@ -1985,5 +2018,6 @@ module.exports = {
   sendPaymentFailedEmail,
   sendSubscriptionReactivatedEmail,
   sendSponsorshipEmail,
+  sendSponsorRegistrationThankYouEmail,
   sendDonationSubscriptionReminderEmail,
 };

@@ -5,94 +5,387 @@ const { Op } = require("sequelize");
 const db = require("../models");
 const pagination = require("../utils/pagination");
 const {
+  sendSponsorshipEmail,
+  sendSponsorRegistrationThankYouEmail,
+} = require("../utils/sendEmail");
+const {
   uploadToCpanel,
   deleteFromCpanel,
 } = require("../services/uploadToCpanel");
 
-const { Sponsor, Sponsorship, SponsorPackage } = db;
+const { Members, Sponsor, Sponsorship, SponsorPackage, SponsorshipPayment } =
+  db;
 
-// Create Sponsor
-exports.createSponsor = async (req, res) => {
+const toMinorUnits = (value) => {
+  if (value === null || value === undefined || String(value).trim() === "") {
+    return null;
+  }
+
+  const amount = Number(value);
+  const minorUnits = Math.round(amount * 100);
+
+  return Number.isSafeInteger(minorUnits) ? minorUnits : null;
+};
+
+const getPaymentStatus = (amountPaid, totalAmount) => {
+  if (amountPaid >= totalAmount) return "paid";
+  if (amountPaid === 0) return "unpaid";
+  return "partial";
+};
+
+const isValidDate = (value) =>
+  value === undefined ||
+  value === null ||
+  (typeof value === "string" && !Number.isNaN(new Date(value).getTime()));
+
+const createInitialPayment = async (
+  sponsorship,
+  amountPaid,
+  body,
+  transaction,
+) => {
+  if (amountPaid === 0) return null;
+
+  return SponsorshipPayment.create(
+    {
+      sponsorship_id: sponsorship.id,
+      amount: (amountPaid / 100).toFixed(2),
+      payment_method: body.payment_method || null,
+      reference: body.reference || body.payment_reference || null,
+      paid_at: body.paid_at ? new Date(body.paid_at) : new Date(),
+    },
+    {
+      transaction,
+    },
+  );
+};
+
+exports.createSponsorSponsorship = async (req, res) => {
+  const logoFile = req.files?.logo?.[0];
+  let uploadedLogoName;
+  let transaction;
+  let transactionCommitted = false;
+
   try {
+    transaction = await db.sequelize.transaction();
+
     const {
-      name,
-      email,
-      phone,
-      address1,
-      address2,
-      city,
-      state,
-      country,
-      company,
-      website,
-      description,
-      status = "active",
+      sponsor,
+      sponsor_package_id,
+      amount_paid = 0,
+      payment_method,
+      reference,
+      payment_reference,
+      paid_at,
+      start_date,
+      end_date,
+      member_id,
     } = req.body;
 
-    if (!name || !email || !phone || !address1 || !country) {
-      return res.status(400).json({
-        message: "Name, email, phone, address1 and country are required",
-      });
-    }
+    const memberId =
+      typeof member_id === "string" && member_id.trim()
+        ? member_id.trim()
+        : null;
 
-    const existingSponsor = await Sponsor.findOne({
-      where: {
-        [Op.or]: [{ email }, { phone }],
-      },
-    });
-
-    if (existingSponsor) {
-      return res.status(409).json({
-        message: "A sponsor with this email or phone already exists",
-      });
-    }
-
-    const logoFile = req.files?.logo?.[0];
-
-    let logoUrl = null;
-
-    if (logoFile) {
-      const remoteFolder = "sponsors/logos";
-
-      logoUrl = await uploadToCpanel(
-        logoFile.path,
-        remoteFolder,
-        logoFile.originalname,
-      );
-
-      if (fs.existsSync(logoFile.path)) {
-        fs.unlinkSync(logoFile.path);
+    let sponsorDetails = sponsor;
+    if (typeof sponsorDetails === "string") {
+      try {
+        sponsorDetails = JSON.parse(sponsorDetails);
+      } catch {
+        await transaction.rollback();
+        return res.status(400).json({
+          message: "Sponsor details must be valid JSON",
+        });
       }
     }
 
-    const sponsor = await Sponsor.create({
-      name,
-      email,
-      phone,
-      address1,
-      address2,
-      city,
-      state,
-      country,
-      company,
-      website,
-      logo: logoUrl,
-      description,
-      status,
+    if (
+      !sponsorDetails ||
+      typeof sponsorDetails !== "object" ||
+      Array.isArray(sponsorDetails) ||
+      typeof sponsorDetails.name !== "string" ||
+      !sponsorDetails.name.trim() ||
+      typeof sponsorDetails.email !== "string" ||
+      !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(sponsorDetails.email.trim()) ||
+      typeof sponsorDetails.phone !== "string" ||
+      !sponsorDetails.phone.trim() ||
+      typeof sponsorDetails.address1 !== "string" ||
+      !sponsorDetails.address1.trim() ||
+      typeof sponsorDetails.country !== "string" ||
+      !sponsorDetails.country.trim() ||
+      !sponsor_package_id ||
+      (member_id != null && memberId === null) ||
+      (req.memberSponsorship && !memberId)
+    ) {
+      await transaction.rollback();
+      return res.status(400).json({
+        message:
+          "Sponsor name, valid email, phone, address, country and sponsor package are required, with a member ID for member sponsorships",
+      });
+    }
+
+    const optionalSponsorFields = [
+      "address2",
+      "city",
+      "state",
+      "company",
+      "website",
+      "description",
+    ];
+    if (
+      optionalSponsorFields.some(
+        (field) =>
+          sponsorDetails[field] !== undefined &&
+          sponsorDetails[field] !== null &&
+          typeof sponsorDetails[field] !== "string",
+      ) ||
+      !isValidDate(start_date) ||
+      !isValidDate(end_date) ||
+      !isValidDate(paid_at)
+    ) {
+      await transaction.rollback();
+      return res.status(400).json({
+        message: "Invalid optional sponsor details or sponsorship dates",
+      });
+    }
+
+    if (memberId) {
+      const member = await Members.findOne({
+        where: req.memberSponsorship
+          ? { id: req.user.id, member_id: memberId }
+          : { member_id: memberId },
+        attributes: ["member_id"],
+        transaction,
+      });
+
+      if (!member) {
+        await transaction.rollback();
+        return res.status(req.memberSponsorship ? 403 : 404).json({
+          message: req.memberSponsorship
+            ? "You can only create sponsorships for your own member account"
+            : "Member not found",
+        });
+      }
+    }
+
+    const normalizedEmail = sponsorDetails.email.trim().toLowerCase();
+    const normalizedPhone = sponsorDetails.phone.trim();
+    const existingSponsor = await Sponsor.findOne({
+      where: {
+        [Op.or]: [{ email: normalizedEmail }, { phone: normalizedPhone }],
+      },
+      transaction,
     });
+
+    if (existingSponsor) {
+      await transaction.rollback();
+      return res.status(409).json({
+        message: "A sponsor with this email or phone already exists",
+        data: { sponsor_id: existingSponsor.id },
+      });
+    }
+
+    const sponsorPackage = await SponsorPackage.findByPk(sponsor_package_id, {
+      transaction,
+    });
+
+    if (!sponsorPackage) {
+      await transaction.rollback();
+      return res.status(404).json({ message: "Sponsor package not found" });
+    }
+
+    if (sponsorPackage.status !== "active") {
+      await transaction.rollback();
+      return res.status(400).json({
+        message: "Selected sponsor package is inactive",
+      });
+    }
+
+    const totalAmount = toMinorUnits(sponsorPackage.price);
+    const amountPaid = req.memberSponsorship ? 0 : toMinorUnits(amount_paid);
+    const paidAt = paid_at ? new Date(paid_at) : new Date();
+
+    if (
+      totalAmount === null ||
+      amountPaid === null ||
+      amountPaid < 0 ||
+      amountPaid > totalAmount
+    ) {
+      await transaction.rollback();
+      return res.status(400).json({
+        message: "Amount paid must be between zero and the package price",
+      });
+    }
+
+    if (Number.isNaN(paidAt.getTime())) {
+      await transaction.rollback();
+      return res
+        .status(400)
+        .json({ message: "A valid payment date is required" });
+    }
+
+    if (
+      payment_method !== undefined &&
+      payment_method !== null &&
+      typeof payment_method !== "string"
+    ) {
+      await transaction.rollback();
+      return res.status(400).json({ message: "Invalid payment method" });
+    }
+
+    if (
+      payment_reference !== undefined &&
+      payment_reference !== null &&
+      typeof payment_reference !== "string"
+    ) {
+      await transaction.rollback();
+      return res.status(400).json({ message: "Invalid payment reference" });
+    }
+    if (
+      reference !== undefined &&
+      reference !== null &&
+      typeof reference !== "string"
+    ) {
+      await transaction.rollback();
+      return res.status(400).json({ message: "Invalid payment reference" });
+    }
+
+    let logoUrl = null;
+    if (logoFile) {
+      const remoteFolder = "sponsors/logos";
+      uploadedLogoName = logoFile.filename;
+      logoUrl = await uploadToCpanel(
+        logoFile.path,
+        remoteFolder,
+        uploadedLogoName,
+      );
+    }
+
+    const createdSponsor = await Sponsor.create(
+      {
+        name: sponsorDetails.name.trim(),
+        email: normalizedEmail,
+        phone: normalizedPhone,
+        address1: sponsorDetails.address1.trim(),
+        address2: sponsorDetails.address2?.trim() || null,
+        city: sponsorDetails.city?.trim() || null,
+        state: sponsorDetails.state?.trim() || null,
+        country: sponsorDetails.country.trim(),
+        company: sponsorDetails.company?.trim() || null,
+        website: sponsorDetails.website?.trim() || null,
+        logo: logoUrl,
+        description: sponsorDetails.description?.trim() || null,
+        status: req.memberSponsorship ? "inactive" : "active",
+      },
+      { transaction },
+    );
+
+    const sponsorship = await Sponsorship.create(
+      {
+        sponsor_id: createdSponsor.id,
+        member_id: memberId,
+        sponsor_package_id: sponsorPackage.id,
+        amount: sponsorPackage.price,
+        amount_paid: (amountPaid / 100).toFixed(2),
+        payment_status: getPaymentStatus(amountPaid, totalAmount),
+        currency: sponsorPackage.currency,
+        start_date: start_date || new Date().toISOString().slice(0, 10),
+        end_date: end_date || null,
+        status: req.memberSponsorship ? "draft" : "active",
+      },
+      { transaction },
+    );
+
+    const payment = await createInitialPayment(
+      sponsorship,
+      amountPaid,
+      { payment_method, reference, payment_reference, paid_at: paidAt },
+      transaction,
+    );
+
+    await transaction.commit();
+    transactionCommitted = true;
+
+    let emailSent = true;
+    let emailError;
+    try {
+      if (req.memberSponsorship) {
+        await sendSponsorRegistrationThankYouEmail({
+          toEmail: createdSponsor.email,
+          sponsorName: createdSponsor.name,
+        });
+      } else {
+        await sendSponsorshipEmail({
+          toEmail: createdSponsor.email,
+          sponsorName: createdSponsor.name,
+          packageName: sponsorPackage.title,
+          amount: sponsorship.amount,
+          amountPaid: sponsorship.amount_paid,
+          amountDue: ((totalAmount - amountPaid) / 100).toFixed(2),
+          currency: sponsorship.currency,
+          paymentStatus: sponsorship.payment_status,
+        });
+      }
+    } catch (error) {
+      emailSent = false;
+      emailError = error.message;
+      console.error(
+        req.memberSponsorship
+          ? "Sponsor registration thank-you email failed:"
+          : "Sponsorship confirmation email failed:",
+        error,
+      );
+    }
 
     return res.status(201).json({
-      message: "Sponsor created successfully",
-      data: sponsor,
+      message: emailSent
+        ? req.memberSponsorship
+          ? "Sponsor registration submitted successfully"
+          : "Sponsor and sponsorship created successfully"
+        : req.memberSponsorship
+          ? "Sponsor registration submitted, but the thank-you email failed"
+          : "Sponsor and sponsorship created, but the confirmation email failed",
+      email_sent: emailSent,
+      ...(emailError && { email_error: emailError }),
+      data: {
+        sponsor: createdSponsor,
+        sponsorship: {
+          ...sponsorship.toJSON(),
+          payments: payment ? [payment] : [],
+        },
+      },
     });
   } catch (error) {
-    console.error("Create Sponsor Error:", error);
+    if (transaction && !transaction.finished) {
+      await transaction.rollback();
+    }
 
+    if (uploadedLogoName && !transactionCommitted) {
+      try {
+        await deleteFromCpanel("sponsors/logos", uploadedLogoName);
+      } catch (cleanupError) {
+        console.error("Failed to clean up sponsor logo upload:", cleanupError);
+      }
+    }
+
+    console.error("Create Sponsor and Sponsorship Error:", error);
     return res.status(500).json({
-      message: "Failed to create sponsor",
+      message: "Failed to create sponsor and sponsorship",
       error: error.message,
     });
+  } finally {
+    if (logoFile?.path && fs.existsSync(logoFile.path)) {
+      try {
+        await fs.promises.unlink(logoFile.path);
+      } catch (cleanupError) {
+        console.error("Failed to remove temporary sponsor logo:", cleanupError);
+      }
+    }
   }
+};
+exports.createMemberSponsorship = (req, res) => {
+  req.memberSponsorship = true;
+  return exports.createSponsorSponsorship(req, res);
 };
 
 // Get All Sponsors
@@ -147,9 +440,13 @@ exports.getAllSponsors = async (req, res) => {
 
           include: [
             {
+              model: SponsorshipPayment,
+              as: "payments",
+            },
+            {
               model: SponsorPackage,
               as: "sponsor_package",
-              attributes: ["id", "name", "slug", "currency"],
+              attributes: ["id", "title", "price", "currency"],
             },
           ],
         },

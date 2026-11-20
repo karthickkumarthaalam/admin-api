@@ -22,7 +22,6 @@ module.exports = {
   enquirySubmission: createLimiter(10 * 60 * 1000, 5),
   careerApplication: createLimiter(60 * 60 * 1000, 3),
   vaultAccess: createLimiter(15 * 60 * 1000, 5),
-  sponsorshipAction: createLimiter(60 * 1000, 5),
   podcastComment: createLimiter(10 * 60 * 1000, 5),
   podcastReaction: createLimiter(60 * 1000, 20),
   pollVote: createLimiter(60 * 1000, 10),

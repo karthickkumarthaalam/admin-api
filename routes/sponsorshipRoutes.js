@@ -4,18 +4,21 @@ const router = express.Router();
 
 const sponsorshipController = require("../controllers/sponsorshipController");
 
-const { authenticateToken } = require("../middlewares/authMiddleware");
-const { sponsorshipAction } = require("../middlewares/rateLimiters");
+const {
+  authenticateToken,
+  verifyToken,
+} = require("../middlewares/authMiddleware");
 
-router.get("/", authenticateToken, sponsorshipController.getAllSponsorships);
-
-router.get("/:id", authenticateToken, sponsorshipController.getSponsorshipById);
+router.get(
+  "/member/:member_id",
+  verifyToken,
+  sponsorshipController.getSponsorshipsByMemberId,
+);
 
 router.post(
-  "/sponsor/:sponsor_id/checkout",
-  sponsorshipAction,
+  "/:id/payments",
   authenticateToken,
-  sponsorshipController.createSponsorshipCheckout,
+  sponsorshipController.addSponsorshipPayment,
 );
 
 router.post(
@@ -28,13 +31,6 @@ router.patch(
   "/cancel/:id",
   authenticateToken,
   sponsorshipController.cancelSponsorship,
-);
-
-router.post(
-  "/payments/:id/refund",
-  sponsorshipAction,
-  authenticateToken,
-  sponsorshipController.refundSponsorshipPayment,
 );
 
 module.exports = router;

@@ -131,7 +131,6 @@ router.use("/donation-values", require("./donationValueRoutes"));
 
 //sponsors
 router.use("/sponsor-packages", require("./sponsorPackageRoutes"));
-router.use("/sponsor-benefits", require("./sponsorBenefitRoutes"));
 router.use("/sponsors", require("./sponsorRoutes"));
 router.use("/sponsorships", require("./sponsorshipRoutes"));
 

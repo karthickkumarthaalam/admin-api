@@ -10,7 +10,12 @@ module.exports = (sequelize, DataTypes) => {
 
       sponsor_id: {
         type: DataTypes.INTEGER,
-        allowNull: false,
+        allowNull: true,
+      },
+
+      member_id: {
+        type: DataTypes.STRING(6),
+        allowNull: true,
       },
 
       sponsor_package_id: {
@@ -18,14 +23,30 @@ module.exports = (sequelize, DataTypes) => {
         allowNull: false,
       },
 
-      billing_interval: {
-        type: DataTypes.ENUM("monthly", "yearly"),
-        allowNull: false,
-      },
-
       amount: {
         type: DataTypes.DECIMAL(10, 2),
         allowNull: false,
+      },
+
+      amount_paid: {
+        type: DataTypes.DECIMAL(10, 2),
+        allowNull: false,
+        defaultValue: 0,
+      },
+
+      balance_due: {
+        type: DataTypes.VIRTUAL,
+        get() {
+          const amount = Number(this.getDataValue("amount"));
+          const amountPaid = Number(this.getDataValue("amount_paid"));
+          return Math.max(amount - amountPaid, 0).toFixed(2);
+        },
+      },
+
+      payment_status: {
+        type: DataTypes.ENUM("unpaid", "partial", "paid"),
+        allowNull: false,
+        defaultValue: "unpaid",
       },
 
       currency: {
@@ -47,9 +68,7 @@ module.exports = (sequelize, DataTypes) => {
       status: {
         type: DataTypes.ENUM(
           "draft",
-          "pending_payment",
           "active",
-          "past_due",
           "paused",
           "expired",
           "cancelled",
@@ -58,57 +77,9 @@ module.exports = (sequelize, DataTypes) => {
         defaultValue: "draft",
       },
 
-      payment_status: {
-        type: DataTypes.ENUM("pending", "paid", "failed", "refunded", "waived"),
-        allowNull: false,
-        defaultValue: "pending",
-      },
-
-      payment_method: {
-        type: DataTypes.STRING,
-        allowNull: true,
-      },
-
-      stripe_customer_id: {
-        type: DataTypes.STRING,
-        allowNull: true,
-      },
-
-      stripe_subscription_id: {
-        type: DataTypes.STRING,
-        allowNull: true,
-        unique: true,
-      },
-
-      stripe_price_id: {
-        type: DataTypes.STRING,
-        allowNull: true,
-      },
-
-      stripe_checkout_session_id: {
-        type: DataTypes.STRING,
-        allowNull: true,
-      },
-
-      current_period_start: {
-        type: DataTypes.DATE,
-        allowNull: true,
-      },
-
-      current_period_end: {
-        type: DataTypes.DATE,
-        allowNull: true,
-      },
-
       cancelled_at: {
         type: DataTypes.DATE,
         allowNull: true,
-      },
-
-      cancel_at_period_end: {
-        type: DataTypes.BOOLEAN,
-        allowNull: false,
-        defaultValue: false,
       },
     },
     {
@@ -123,6 +94,12 @@ module.exports = (sequelize, DataTypes) => {
     Sponsorship.belongsTo(models.Sponsor, {
       foreignKey: "sponsor_id",
       as: "sponsor",
+    });
+
+    Sponsorship.belongsTo(models.Members, {
+      foreignKey: "member_id",
+      targetKey: "member_id",
+      as: "member",
     });
 
     Sponsorship.belongsTo(models.SponsorPackage, {
