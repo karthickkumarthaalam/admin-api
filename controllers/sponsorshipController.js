@@ -1,28 +1,10 @@
-const { Op } = require("sequelize");
 const db = require("../models");
-const pagination = require("../utils/pagination");
 
 const { Members, Sponsor, SponsorPackage, Sponsorship, SponsorshipPayment } =
   db;
+const { sendSponsorshipPaymentLinkEmail } = require("../utils/sendEmail");
 
-const sponsorshipIncludes = [
-  {
-    model: Sponsor,
-    as: "sponsor",
-    attributes: ["id", "name", "email", "phone", "company", "logo"],
-    required: false,
-  },
-  {
-    model: SponsorPackage,
-    as: "sponsor_package",
-  },
-  {
-    model: SponsorshipPayment,
-    as: "payments",
-    separate: true,
-    order: [["paid_at", "DESC"]],
-  },
-];
+const SPONSORSHIP_PAYMENT_URL = "https://thaalam.ch";
 
 const toMinorUnits = (value) => {
   if (value === null || value === undefined || String(value).trim() === "") {
@@ -35,6 +17,9 @@ const toMinorUnits = (value) => {
   const minorUnits = Math.round(amount * 100);
   return Number.isSafeInteger(minorUnits) ? minorUnits : null;
 };
+
+const getSponsorshipTotal = (sponsorship) =>
+  toMinorUnits(sponsorship.negotiated_amount ?? sponsorship.amount);
 
 const getPaymentStatus = (amountPaid, totalAmount) => {
   if (amountPaid >= totalAmount) return "paid";
@@ -117,7 +102,7 @@ exports.createSponsorship = async (req, res) => {
       });
     }
 
-    const totalAmount = toMinorUnits(sponsorPackage.price);
+    const totalAmount = toMinorUnits(sponsorPackage.discounted_amount);
     if (totalAmount === null || amountPaid > totalAmount) {
       await transaction.rollback();
       return res.status(400).json({
@@ -129,7 +114,7 @@ exports.createSponsorship = async (req, res) => {
       {
         sponsor_id: sponsorId,
         sponsor_package_id: sponsorPackage.id,
-        amount: sponsorPackage.price,
+        amount: sponsorPackage.discounted_amount,
         amount_paid: (amountPaid / 100).toFixed(2),
         payment_status: getPaymentStatus(amountPaid, totalAmount),
         currency: sponsorPackage.currency,
@@ -249,7 +234,7 @@ exports.addSponsorshipPayment = async (req, res) => {
       return res.status(404).json({ message: "Sponsorship not found" });
     }
 
-    const totalAmount = toMinorUnits(sponsorship.amount);
+    const totalAmount = getSponsorshipTotal(sponsorship);
     const currentAmountPaid = toMinorUnits(sponsorship.amount_paid);
 
     if (
@@ -299,6 +284,133 @@ exports.addSponsorshipPayment = async (req, res) => {
     console.error("Add Sponsorship Payment Error:", error);
     return res.status(500).json({
       message: "Failed to record sponsorship payment",
+      error: error.message,
+    });
+  }
+};
+
+exports.sendSponsorshipPaymentLink = async (req, res) => {
+  const amount = toMinorUnits(req.body.amount);
+
+  if (amount === null || amount <= 0) {
+    return res.status(400).json({
+      message: "A valid payment amount is required",
+    });
+  }
+
+  try {
+    const sponsorship = await Sponsorship.findByPk(req.params.id, {
+      include: [
+        {
+          model: Sponsor,
+          as: "sponsor",
+          attributes: ["name", "email"],
+        },
+      ],
+    });
+
+    if (!sponsorship) {
+      return res.status(404).json({ message: "Sponsorship not found" });
+    }
+
+    if (!sponsorship.sponsor) {
+      return res.status(400).json({
+        message: "A sponsor must be associated with this sponsorship",
+      });
+    }
+
+    const totalAmount = getSponsorshipTotal(sponsorship);
+    const currentAmountPaid = toMinorUnits(sponsorship.amount_paid);
+
+    if (
+      sponsorship.status === "cancelled" ||
+      totalAmount === null ||
+      currentAmountPaid === null ||
+      amount > totalAmount - currentAmountPaid
+    ) {
+      return res.status(400).json({
+        message:
+          sponsorship.status === "cancelled"
+            ? "Cannot send a payment request for a cancelled sponsorship"
+            : "Payment amount cannot exceed the outstanding balance",
+      });
+    }
+
+    await sendSponsorshipPaymentLinkEmail({
+      toEmail: sponsorship.sponsor.email,
+      sponsorName: sponsorship.sponsor.name,
+      sponsorshipReference: sponsorship.reference_code,
+      amount: (amount / 100).toFixed(2),
+      currency: sponsorship.currency,
+      paymentUrl: SPONSORSHIP_PAYMENT_URL,
+    });
+
+    return res.status(200).json({
+      message: "Sponsorship payment link sent successfully",
+      data: {
+        sponsorship_reference: sponsorship.reference_code,
+        amount: (amount / 100).toFixed(2),
+        currency: sponsorship.currency,
+        payment_url: SPONSORSHIP_PAYMENT_URL,
+      },
+    });
+  } catch (error) {
+    console.error("Send Sponsorship Payment Link Error:", error);
+    return res.status(500).json({
+      message: "Failed to send sponsorship payment link",
+      error: error.message,
+    });
+  }
+};
+
+exports.updateNegotiatedAmount = async (req, res) => {
+  const negotiatedAmount = toMinorUnits(req.body.negotiated_amount);
+
+  if (negotiatedAmount === null || negotiatedAmount < 0) {
+    return res.status(400).json({
+      message: "A valid negotiated amount is required",
+    });
+  }
+
+  const transaction = await db.sequelize.transaction();
+
+  try {
+    const sponsorship = await Sponsorship.findByPk(req.params.id, {
+      transaction,
+      lock: transaction.LOCK.UPDATE,
+    });
+
+    if (!sponsorship) {
+      await transaction.rollback();
+      return res.status(404).json({ message: "Sponsorship not found" });
+    }
+
+    const amountPaid = toMinorUnits(sponsorship.amount_paid);
+    if (amountPaid === null || negotiatedAmount < amountPaid) {
+      await transaction.rollback();
+      return res.status(400).json({
+        message:
+          "Negotiated amount cannot be less than the amount already paid",
+      });
+    }
+
+    sponsorship.negotiated_amount = (negotiatedAmount / 100).toFixed(2);
+    sponsorship.payment_status = getPaymentStatus(amountPaid, negotiatedAmount);
+    await sponsorship.save({ transaction });
+    await transaction.commit();
+
+    return res.status(200).json({
+      message: "Negotiated amount updated successfully",
+      data: sponsorship,
+    });
+  } catch (error) {
+    if (!transaction.finished) {
+      await transaction.rollback();
+    }
+
+    console.error("Update Negotiated Sponsorship Amount Error:", error);
+    return res.status(500).json({
+      message: "Failed to update negotiated amount",
       error: error.message,
     });
   }

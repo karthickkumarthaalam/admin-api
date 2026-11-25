@@ -13,8 +13,14 @@ const {
   deleteFromCpanel,
 } = require("../services/uploadToCpanel");
 
-const { Members, Sponsor, Sponsorship, SponsorPackage, SponsorshipPayment } =
-  db;
+const {
+  Members,
+  Sponsor,
+  Sponsorship,
+  SponsorPackage,
+  SponsorTax,
+  SponsorshipPayment,
+} = db;
 
 const toMinorUnits = (value) => {
   if (value === null || value === undefined || String(value).trim() === "") {
@@ -201,7 +207,7 @@ exports.createSponsorSponsorship = async (req, res) => {
       });
     }
 
-    const totalAmount = toMinorUnits(sponsorPackage.price);
+    const totalAmount = toMinorUnits(sponsorPackage.discounted_amount);
     const amountPaid = req.memberSponsorship ? 0 : toMinorUnits(amount_paid);
     const paidAt = paid_at ? new Date(paid_at) : new Date();
 
@@ -285,7 +291,7 @@ exports.createSponsorSponsorship = async (req, res) => {
         sponsor_id: createdSponsor.id,
         member_id: memberId,
         sponsor_package_id: sponsorPackage.id,
-        amount: sponsorPackage.price,
+        amount: sponsorPackage.discounted_amount,
         amount_paid: (amountPaid / 100).toFixed(2),
         payment_status: getPaymentStatus(amountPaid, totalAmount),
         currency: sponsorPackage.currency,
@@ -446,7 +452,19 @@ exports.getAllSponsors = async (req, res) => {
             {
               model: SponsorPackage,
               as: "sponsor_package",
-              attributes: ["id", "title", "price", "currency"],
+              attributes: [
+                "id",
+                "title",
+                "price",
+                "discounted_amount",
+                "currency",
+              ],
+              include: [
+                {
+                  model: SponsorTax,
+                  as: "taxes",
+                },
+              ],
             },
           ],
         },

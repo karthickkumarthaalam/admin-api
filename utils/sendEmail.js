@@ -1906,6 +1906,49 @@ const sendSponsorshipEmail = async ({
   });
 };
 
+const sendSponsorshipPaymentLinkEmail = async ({
+  toEmail,
+  sponsorName,
+  sponsorshipReference,
+  amount,
+  currency,
+  paymentUrl,
+}) => {
+  const safe = (value) =>
+    String(value ?? "—").replace(
+      /[&<>"']/g,
+      (char) =>
+        ({
+          "&": "&amp;",
+          "<": "&lt;",
+          ">": "&gt;",
+          '"': "&quot;",
+          "'": "&#39;",
+        })[char],
+    );
+  const htmlContent = emailLayout(`
+    <h2 style="margin:0 0 16px 0;color:#111111;">Sponsorship Payment Request</h2>
+    <p>Dear ${safe(sponsorName)},</p>
+    <p>Please use the link below to arrange your sponsorship payment.</p>
+    <p><strong>Amount requested:</strong> ${safe(currency)} ${safe(amount)}</p>
+    <p><strong>Sponsorship reference:</strong> ${safe(sponsorshipReference)}</p>
+    <p style="margin:24px 0;">
+      <a href="${safe(paymentUrl)}" style="background:#cc0000;color:#ffffff;padding:12px 20px;text-decoration:none;border-radius:4px;">
+        Continue to Thaalam
+      </a>
+    </p>
+    <p>If you have any questions, please contact the Thaalam team.</p>
+    <p>Warm regards,<br/><strong>Thaalam Media GmbH</strong></p>
+  `);
+
+  return sendEmail({
+    toEmail,
+    subject: "Your Thaalam sponsorship payment request",
+    htmlContent,
+    attachments: [logoAttachment],
+  });
+};
+
 const sendSponsorRegistrationThankYouEmail = async ({
   toEmail,
   sponsorName,
@@ -2018,6 +2061,7 @@ module.exports = {
   sendPaymentFailedEmail,
   sendSubscriptionReactivatedEmail,
   sendSponsorshipEmail,
+  sendSponsorshipPaymentLinkEmail,
   sendSponsorRegistrationThankYouEmail,
   sendDonationSubscriptionReminderEmail,
 };

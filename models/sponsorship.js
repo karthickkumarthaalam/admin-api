@@ -8,6 +8,13 @@ module.exports = (sequelize, DataTypes) => {
         primaryKey: true,
       },
 
+      reference_code: {
+        type: DataTypes.UUID,
+        allowNull: false,
+        defaultValue: DataTypes.UUIDV4,
+        unique: true,
+      },
+
       sponsor_id: {
         type: DataTypes.INTEGER,
         allowNull: true,
@@ -28,6 +35,11 @@ module.exports = (sequelize, DataTypes) => {
         allowNull: false,
       },
 
+      negotiated_amount: {
+        type: DataTypes.DECIMAL(10, 2),
+        allowNull: true,
+      },
+
       amount_paid: {
         type: DataTypes.DECIMAL(10, 2),
         allowNull: false,
@@ -37,7 +49,10 @@ module.exports = (sequelize, DataTypes) => {
       balance_due: {
         type: DataTypes.VIRTUAL,
         get() {
-          const amount = Number(this.getDataValue("amount"));
+          const amount = Number(
+            this.getDataValue("negotiated_amount") ??
+              this.getDataValue("amount"),
+          );
           const amountPaid = Number(this.getDataValue("amount_paid"));
           return Math.max(amount - amountPaid, 0).toFixed(2);
         },

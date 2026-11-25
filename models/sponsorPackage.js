@@ -28,6 +28,11 @@ module.exports = (sequelize, DataTypes) => {
         allowNull: false,
       },
 
+      discounted_amount: {
+        type: DataTypes.DECIMAL(10, 2),
+        allowNull: false,
+      },
+
       contact_us: {
         type: DataTypes.BOOLEAN,
         allowNull: false,
@@ -78,6 +83,17 @@ module.exports = (sequelize, DataTypes) => {
       as: "sponsorships",
     });
 
+    SponsorPackage.belongsToMany(models.SponsorTax, {
+      through: models.SponsorPackageTax,
+      foreignKey: "sponsor_package_id",
+      otherKey: "sponsor_tax_id",
+      as: "taxes",
+    });
+
+    SponsorPackage.hasMany(models.SponsorPackageTax, {
+      foreignKey: "sponsor_package_id",
+      as: "tax_mappings",
+    });
   };
 
   return SponsorPackage;

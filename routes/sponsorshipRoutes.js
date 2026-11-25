@@ -22,6 +22,18 @@ router.post(
 );
 
 router.post(
+  "/:id/payment-link",
+  authenticateToken,
+  sponsorshipController.sendSponsorshipPaymentLink,
+);
+
+router.patch(
+  "/:id/negotiated-amount",
+  authenticateToken,
+  sponsorshipController.updateNegotiatedAmount,
+);
+
+router.post(
   "/sponsor/:sponsor_id",
   authenticateToken,
   sponsorshipController.createSponsorship,
