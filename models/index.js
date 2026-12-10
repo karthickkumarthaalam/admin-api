@@ -185,6 +185,24 @@ db.SponsorPackageTax = require("./sponsorPackageTax")(sequelize, Sequelize);
 db.Sponsorship = require("./sponsorship")(sequelize, Sequelize);
 db.SponsorshipPayment = require("./sponsorshipPayment")(sequelize, Sequelize);
 
+db.RadioPackage = require("./radioPackage")(sequelize, Sequelize);
+db.RadioPackageDuration = require("./radioPackageDuration")(
+  sequelize,
+  Sequelize,
+);
+db.RadioSubscriber = require("./radioSubscriber")(sequelize, Sequelize);
+db.RadioPackageSubscription = require("./radioPackageSubscription")(
+  sequelize,
+  Sequelize,
+);
+db.RadioPackageSubscriptionPayment = require(
+  "./radioPackageSubscriptionPayment",
+)(sequelize, Sequelize);
+db.RadioTax = require("./radioTax")(sequelize, Sequelize);
+db.RadioPackageTax = require("./radioPackageTax")(sequelize, Sequelize);
+db.RadioRateCard = require("./radioRateCard")(sequelize, Sequelize);
+db.RadioRateCardSlot = require("./radioRateCardSlots")(sequelize, Sequelize);
+
 Object.keys(db).forEach((modelName) => {
   if (db[modelName].associate) {
     db[modelName].associate(db);

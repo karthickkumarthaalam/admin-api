@@ -135,4 +135,14 @@ router.use("/sponsor-taxes", require("./sponsorTaxRoutes"));
 router.use("/sponsors", require("./sponsorRoutes"));
 router.use("/sponsorships", require("./sponsorshipRoutes"));
 
+//radioPackages
+router.use("/radio-packages", require("./radioPackageRoutes"));
+router.use("/radio-subscribers", require("./radioSubscriberRoutes"));
+router.use(
+  "/radio-package-subscriptions",
+  require("./radioPackageSubscriptionRoutes"),
+);
+router.use("/radio-taxes", require("./radioTaxRoutes"));
+router.use("/radio-rate-card", require("./radioRateCardRoutes"));
+
 module.exports = router;
