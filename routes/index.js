@@ -9,8 +9,8 @@ router.use("/currency", require("./currencyRoutes"));
 router.use("/package", require("./packageRoutes"));
 router.use("/members", require("./membersRoutes"));
 router.use("/payments", require("./paymentRoutes"));
-router.use("/memberPackage", require("./memberPackageRoutes"));
-router.use("/transactions", require("./transactionRoutes"));
+router.use("/memberships", require("./membershipRoutes"));
+
 router.use("/banners", require("./bannerRoutes"));
 router.use("/audit-log", require("./auditLogsRoutes"));
 
@@ -131,7 +131,6 @@ router.use("/donation-values", require("./donationValueRoutes"));
 
 //sponsors
 router.use("/sponsor-packages", require("./sponsorPackageRoutes"));
-router.use("/sponsor-taxes", require("./sponsorTaxRoutes"));
 router.use("/sponsors", require("./sponsorRoutes"));
 router.use("/sponsorships", require("./sponsorshipRoutes"));
 
@@ -139,10 +138,16 @@ router.use("/sponsorships", require("./sponsorshipRoutes"));
 router.use("/radio-packages", require("./radioPackageRoutes"));
 router.use("/radio-subscribers", require("./radioSubscriberRoutes"));
 router.use(
+  "/radio-custom-quote-requests",
+  require("./radioCustomQuoteRequestRoutes"),
+);
+router.use(
   "/radio-package-subscriptions",
   require("./radioPackageSubscriptionRoutes"),
 );
-router.use("/radio-taxes", require("./radioTaxRoutes"));
 router.use("/radio-rate-card", require("./radioRateCardRoutes"));
+
+// Shared taxes
+router.use("/taxes", require("./taxRoutes"));
 
 module.exports = router;

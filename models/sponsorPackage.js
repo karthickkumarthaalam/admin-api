@@ -83,10 +83,10 @@ module.exports = (sequelize, DataTypes) => {
       as: "sponsorships",
     });
 
-    SponsorPackage.belongsToMany(models.SponsorTax, {
+    SponsorPackage.belongsToMany(models.Tax, {
       through: models.SponsorPackageTax,
       foreignKey: "sponsor_package_id",
-      otherKey: "sponsor_tax_id",
+      otherKey: "tax_id",
       as: "taxes",
     });
 

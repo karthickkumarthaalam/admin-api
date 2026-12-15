@@ -58,10 +58,16 @@ exports.createSponsorship = async (req, res) => {
   try {
     const sponsorId = req.params.sponsor_id;
     const { sponsor_package_id, start_date, end_date } = req.body;
+    const memberId =
+      typeof req.body.member_id === "string" && req.body.member_id.trim()
+        ? req.body.member_id.trim()
+        : null;
     const amountPaid = toMinorUnits(req.body.amount_paid ?? 0);
 
     if (
       !sponsor_package_id ||
+      (req.body.member_id != null &&
+        (memberId === null || memberId.length > 6)) ||
       amountPaid === null ||
       amountPaid < 0 ||
       !isValidDate(start_date) ||
@@ -83,6 +89,18 @@ exports.createSponsorship = async (req, res) => {
       if (!sponsor) {
         await transaction.rollback();
         return res.status(404).json({ message: "Sponsor not found" });
+      }
+    }
+
+    if (memberId) {
+      const member = await Members.findOne({
+        where: { member_id: memberId },
+        attributes: ["member_id"],
+        transaction,
+      });
+      if (!member) {
+        await transaction.rollback();
+        return res.status(404).json({ message: "Member not found" });
       }
     }
 
@@ -113,6 +131,7 @@ exports.createSponsorship = async (req, res) => {
     const sponsorship = await Sponsorship.create(
       {
         sponsor_id: sponsorId,
+        member_id: memberId,
         sponsor_package_id: sponsorPackage.id,
         amount: sponsorPackage.discounted_amount,
         amount_paid: (amountPaid / 100).toFixed(2),

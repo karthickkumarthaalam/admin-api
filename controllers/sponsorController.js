@@ -18,7 +18,7 @@ const {
   Sponsor,
   Sponsorship,
   SponsorPackage,
-  SponsorTax,
+  Tax,
   SponsorshipPayment,
 } = db;
 
@@ -461,7 +461,7 @@ exports.getAllSponsors = async (req, res) => {
               ],
               include: [
                 {
-                  model: SponsorTax,
+                  model: Tax,
                   as: "taxes",
                 },
               ],
@@ -534,6 +534,58 @@ exports.getSponsorById = async (req, res) => {
 
     return res.status(500).json({
       message: "Failed to fetch sponsor",
+      error: error.message,
+    });
+  }
+};
+
+exports.getSponsorshipsByMemberId = async (req, res) => {
+  const memberId = req.params.member_id?.trim();
+  if (!memberId || memberId.length > 6) {
+    return res.status(400).json({ message: "A valid member ID is required" });
+  }
+
+  try {
+    const member = await Members.findOne({
+      where: { member_id: memberId },
+      attributes: ["id", "member_id", "name", "email", "phone"],
+    });
+    if (!member) {
+      return res.status(404).json({ message: "Member not found" });
+    }
+
+    const sponsorships = await Sponsorship.findAll({
+      where: { member_id: memberId },
+      include: [
+        {
+          model: Members,
+          as: "member",
+          attributes: ["id", "member_id", "name", "email", "phone"],
+        },
+        { model: Sponsor, as: "sponsor" },
+        {
+          model: SponsorPackage,
+          as: "sponsor_package",
+          include: [{ model: Tax, as: "taxes" }],
+        },
+        {
+          model: SponsorshipPayment,
+          as: "payments",
+          separate: true,
+          order: [["paid_at", "DESC"]],
+        },
+      ],
+      order: [["created_at", "DESC"]],
+    });
+
+    return res.status(200).json({
+      message: "Member sponsorships fetched successfully",
+      data: sponsorships,
+    });
+  } catch (error) {
+    console.error("Get Member Sponsorships Error:", error);
+    return res.status(500).json({
+      message: "Failed to fetch member sponsorships",
       error: error.message,
     });
   }

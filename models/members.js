@@ -72,22 +72,19 @@ module.exports = (sequalize, DataTypes) => {
       allowNull: true,
       default: false,
     },
-    stripe_customer_id: {
-      type: DataTypes.STRING,
-      allowNull: true,
-    },
-    payment_method_id: {
-      type: DataTypes.STRING,
-      allowNull: true,
-    },
-    auto_renew: {
-      type: DataTypes.BOOLEAN,
-      defaultValue: false,
-    },
   });
 
   Members.associate = (models) => {
-    Members.hasOne(models.MemberPackage, { foreignKey: "member_id" });
+    Members.hasMany(models.Membership, {
+      foreignKey: "member_id",
+      sourceKey: "member_id",
+      as: "memberships",
+    });
+    Members.hasMany(models.RadioPackageSubscription, {
+      foreignKey: "member_id",
+      sourceKey: "member_id",
+      as: "radioPackageSubscriptions",
+    });
     Members.hasMany(models.Sponsorship, {
       foreignKey: "member_id",
       sourceKey: "member_id",

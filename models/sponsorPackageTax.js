@@ -14,12 +14,12 @@ module.exports = (sequelize, DataTypes) => {
         onDelete: "CASCADE",
       },
 
-      sponsor_tax_id: {
+      tax_id: {
         type: DataTypes.INTEGER,
         allowNull: false,
         primaryKey: true,
         references: {
-          model: "sponsor_taxes",
+          model: "taxes",
           key: "id",
         },
         onUpdate: "CASCADE",
@@ -39,8 +39,8 @@ module.exports = (sequelize, DataTypes) => {
       as: "sponsor_package",
     });
 
-    SponsorPackageTax.belongsTo(models.SponsorTax, {
-      foreignKey: "sponsor_tax_id",
+    SponsorPackageTax.belongsTo(models.Tax, {
+      foreignKey: "tax_id",
       as: "tax",
     });
   };

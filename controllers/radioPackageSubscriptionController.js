@@ -2,6 +2,7 @@ const db = require("../models");
 const pagination = require("../utils/pagination");
 
 const {
+  Members,
   RadioSubscriber,
   RadioPackageSubscription,
   RadioPackageSubscriptionPayment,
@@ -51,6 +52,12 @@ const isValidFeatureList = (features) =>
   );
 
 const subscriptionIncludes = () => [
+  {
+    model: Members,
+    as: "member",
+    attributes: ["id", "member_id", "name", "email", "phone"],
+    required: false,
+  },
   {
     model: RadioSubscriber,
     as: "subscriber",
@@ -110,6 +117,10 @@ exports.createSubscription = async (req, res) => {
     const durationId = Number(req.body.radio_package_duration_id);
     const amountPaid = toMinorUnits(req.body.amount_paid ?? 0);
     const { start_date, end_date, selected_features } = req.body;
+    const memberId =
+      typeof req.body.member_id === "string" && req.body.member_id.trim()
+        ? req.body.member_id.trim()
+        : null;
 
     if (
       !Number.isSafeInteger(subscriberId) ||
@@ -121,6 +132,8 @@ exports.createSubscription = async (req, res) => {
       !isValidDate(start_date) ||
       !isValidDate(end_date) ||
       !isValidDate(req.body.paid_at) ||
+      (req.body.member_id != null &&
+        (memberId === null || memberId.length > 6)) ||
       validatePaymentDetails(req.body) ||
       (selected_features !== undefined &&
         !isValidFeatureList(selected_features))
@@ -138,6 +151,18 @@ exports.createSubscription = async (req, res) => {
     if (!subscriber) {
       await transaction.rollback();
       return res.status(404).json({ message: "Radio subscriber not found" });
+    }
+
+    if (memberId) {
+      const member = await Members.findOne({
+        where: { member_id: memberId },
+        attributes: ["member_id"],
+        transaction,
+      });
+      if (!member) {
+        await transaction.rollback();
+        return res.status(404).json({ message: "Member not found" });
+      }
     }
 
     const duration = await RadioPackageDuration.findOne({
@@ -186,6 +211,7 @@ exports.createSubscription = async (req, res) => {
     const subscription = await RadioPackageSubscription.create(
       {
         radio_subscriber_id: subscriber.id,
+        member_id: memberId,
         radio_package_duration_id: duration.id,
         duration_title: duration.title,
         selected_features: selected_features ?? duration.features,

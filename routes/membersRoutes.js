@@ -17,12 +17,6 @@ router.post(
   verifyToken,
   memberController.requestUpdateOtp,
 );
-router.put(
-  "/:id/toggle-auto-renew",
-  verifyToken,
-  memberController.toggleAutoRenewal,
-);
-
 router.get("/:id", verifyToken, memberController.getMemberById);
 router.put("/:id", verifyToken, memberController.updateMember);
 

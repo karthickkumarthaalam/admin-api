@@ -3,6 +3,7 @@ const db = require("../models");
 const pagination = require("../utils/pagination");
 
 const {
+  Members,
   RadioSubscriber,
   RadioPackageSubscription,
   RadioPackageSubscriptionPayment,
@@ -16,6 +17,12 @@ const subscriberSubscriptionsInclude = () => ({
   separate: true,
   order: [["created_at", "DESC"]],
   include: [
+    {
+      model: Members,
+      as: "member",
+      attributes: ["id", "member_id", "name", "email", "phone"],
+      required: false,
+    },
     {
       model: RadioPackageDuration,
       as: "duration",
@@ -201,6 +208,67 @@ exports.getRadioSubscriberById = async (req, res) => {
     console.error("Get Radio Subscriber Error:", error);
     return res.status(500).json({
       message: "Failed to fetch radio subscriber",
+      error: error.message,
+    });
+  }
+};
+
+exports.getRadioSubscriberByMemberId = async (req, res) => {
+  const memberId = req.params.member_id?.trim();
+  if (!memberId || memberId.length > 6) {
+    return res.status(400).json({ message: "A valid member ID is required" });
+  }
+
+  try {
+    const member = await Members.findOne({
+      where: { member_id: memberId },
+      attributes: ["id", "member_id", "name", "email", "phone"],
+    });
+    if (!member) {
+      return res.status(404).json({ message: "Member not found" });
+    }
+
+    const subscriptions = await RadioPackageSubscription.findAll({
+      where: { member_id: memberId },
+      include: [
+        {
+          model: Members,
+          as: "member",
+          attributes: ["id", "member_id", "name", "email", "phone"],
+        },
+        {
+          model: RadioSubscriber,
+          as: "subscriber",
+        },
+        {
+          model: RadioPackageDuration,
+          as: "duration",
+          include: [
+            {
+              model: RadioPackage,
+              as: "radio_package",
+              attributes: ["id", "title", "currency"],
+            },
+          ],
+        },
+        {
+          model: RadioPackageSubscriptionPayment,
+          as: "payments",
+          separate: true,
+          order: [["paid_at", "DESC"]],
+        },
+      ],
+      order: [["created_at", "DESC"]],
+    });
+
+    return res.status(200).json({
+      message: "Member radio subscriptions fetched successfully",
+      data: subscriptions,
+    });
+  } catch (error) {
+    console.error("Get Member Radio Subscriptions Error:", error);
+    return res.status(500).json({
+      message: "Failed to fetch member radio subscriptions",
       error: error.message,
     });
   }

@@ -1,14 +1,16 @@
+require("dotenv").config({
+  path: require("path").join(__dirname, ".env"),
+});
+
 const express = require("express");
 const http = require("http");
 const { Server } = require("socket.io");
 const cors = require("cors");
 const cookieParser = require("cookie-parser");
 const path = require("path");
-const { createAdapter } = require("@socket.io/redis-adapter");
-const { createClient } = require("redis");
 const apiRoutes = require("./routes");
-require("dotenv").config();
 
+// Start scheduled jobs
 require("./jobs/deleteOldBudgets");
 require("./jobs/deleteOldExpenses");
 
@@ -24,6 +26,7 @@ startDonationSubscriptionReminderCron();
 const app = express();
 const server = http.createServer(app);
 
+// Express CORS
 app.use(
   cors({
     origin: (origin, callback) => {
@@ -35,7 +38,7 @@ app.use(
   }),
 );
 
-app.use("/api/payments/webhook", require("./routes/webhookRoutes"));
+// Donation webhook
 app.use("/api/donations/webhook", require("./routes/donationWebhookRoutes"));
 
 app.use(express.json());
@@ -44,8 +47,10 @@ app.use(cookieParser());
 
 app.use("/api/uploads", express.static(path.join(__dirname, "uploads")));
 
+// API routes
 app.use("/api", apiRoutes);
 
+// Socket.IO server without Redis
 const io = new Server(server, {
   cors: {
     origin: (origin, callback) => {
@@ -58,20 +63,14 @@ const io = new Server(server, {
 
 app.set("io", io);
 
-const pubClient = createClient({ url: "redis://localhost:6379" });
-const subClient = pubClient.duplicate();
+// Initialize socket events directly
+const initAllSockets = require("./sockets");
+initAllSockets(io);
 
-Promise.all([pubClient.connect(), subClient.connect()])
-  .then(() => {
-    io.adapter(createAdapter(pubClient, subClient));
-    const initAllSockets = require("./sockets");
-    initAllSockets(io);
-  })
-  .catch((err) => {
-    console.error("Redis connection error:", err);
-  });
+console.log("Socket.IO initialized successfully.");
 
 const PORT = process.env.PORT || 3001;
+
 server.listen(PORT, () => {
   console.log(`Server with Socket.IO running on port ${PORT}`);
 });

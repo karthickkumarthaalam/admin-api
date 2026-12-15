@@ -7,6 +7,7 @@ module.exports = async (
     order = [["createdAt", "DESC"]],
     include = [],
     paranoid = true,
+    distinct = false,
   },
 ) => {
   try {
@@ -19,6 +20,7 @@ module.exports = async (
       offset,
       limit,
       paranoid,
+      distinct,
     });
 
     const totalPages = Math.ceil(data.count / limit);

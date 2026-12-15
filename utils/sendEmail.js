@@ -220,43 +220,13 @@ const sendGracePeriodEmail = async (toEmail, toName, expiryDate) => {
       <h2 style="color:#cc0000;margin:0;">${expiryDate}</h2>
     </div>
     <p>You are now in a <strong>3-day grace period</strong>. During this time, you can still renew your subscription to avoid losing access to our services.</p>
-    <p>If auto-renewal is enabled, your payment will be processed automatically.</p>
-    <p>If not, please renew your package before the grace period ends to continue enjoying uninterrupted service.</p>
+    <p>Please renew your package before the grace period ends to continue enjoying uninterrupted service.</p>
     <p style="margin-top:24px;">Regards,<br/><strong>Thaalam media GmbH</strong></p>
   `);
 
   return await sendEmail({
     toEmail,
     subject: "Subscription Grace Period Notice",
-    htmlContent,
-    attachments: [logoAttachment],
-  });
-};
-
-const sendPaymentReceiptEmail = async (
-  toEmail,
-  toName,
-  packageName,
-  amount,
-  currency,
-  receiptUrl,
-) => {
-  const htmlContent = emailLayout(`
-    <h2 style="margin:0 0 16px 0;color:#111111;">Hello ${toName},</h2>
-    <p>Thank you for your purchase! Your subscription is now active.</p>
-    <div style="background:#f9f9f9;border-radius:6px;padding:16px;margin:20px 0;  solid #111111;">
-      <p style="margin:0 0 8px 0;"><strong>Package:</strong> ${packageName}</p>
-      <p style="margin:0;"><strong>Amount Paid:</strong> ${amount} ${currency.toUpperCase()}</p>
-    </div>
-    <p>You can download your payment receipt here:</p>
-    <a href="${receiptUrl}" style="display:inline-block;padding:12px 24px;background-color:#cc0000;color:#ffffff;border-radius:4px;text-decoration:none;font-weight:bold;">View Receipt</a>
-    <p style="margin-top:24px;">We appreciate your support!</p>
-    <p>Regards,<br/><strong>Thaalam media GmbH</strong></p>
-  `);
-
-  return await sendEmail({
-    toEmail,
-    subject: "Your Payment Receipt - Thaalam Media",
     htmlContent,
     attachments: [logoAttachment],
   });
@@ -1949,6 +1919,49 @@ const sendSponsorshipPaymentLinkEmail = async ({
   });
 };
 
+const sendMembershipPaymentLinkEmail = async ({
+  toEmail,
+  memberName,
+  membershipReference,
+  amount,
+  currency,
+  paymentUrl,
+}) => {
+  const safe = (value) =>
+    String(value ?? "—").replace(
+      /[&<>"']/g,
+      (char) =>
+        ({
+          "&": "&amp;",
+          "<": "&lt;",
+          ">": "&gt;",
+          '"': "&quot;",
+          "'": "&#39;",
+        })[char],
+    );
+  const htmlContent = emailLayout(`
+    <h2 style="margin:0 0 16px 0;color:#111111;">Membership Payment Request</h2>
+    <p>Dear ${safe(memberName)},</p>
+    <p>Please use the link below to arrange your membership payment.</p>
+    <p><strong>Amount requested:</strong> ${safe(currency)} ${safe(amount)}</p>
+    <p><strong>Membership reference:</strong> ${safe(membershipReference)}</p>
+    <p style="margin:24px 0;">
+      <a href="${safe(paymentUrl)}" style="background:#cc0000;color:#ffffff;padding:12px 20px;text-decoration:none;border-radius:4px;">
+        Continue to Thaalam
+      </a>
+    </p>
+    <p>If you have any questions, please contact the Thaalam team.</p>
+    <p>Warm regards,<br/><strong>Thaalam Media GmbH</strong></p>
+  `);
+
+  return sendEmail({
+    toEmail,
+    subject: "Your Thaalam membership payment request",
+    htmlContent,
+    attachments: [logoAttachment],
+  });
+};
+
 const sendSponsorRegistrationThankYouEmail = async ({
   toEmail,
   sponsorName,
@@ -2041,7 +2054,6 @@ module.exports = {
   sendExpiryEmail,
   sendPreExpiryEmail,
   sendGracePeriodEmail,
-  sendPaymentReceiptEmail,
   generateOTP,
   sendRjPasswordEmail,
   sendEnquiryEmail,
@@ -2062,6 +2074,7 @@ module.exports = {
   sendSubscriptionReactivatedEmail,
   sendSponsorshipEmail,
   sendSponsorshipPaymentLinkEmail,
+  sendMembershipPaymentLinkEmail,
   sendSponsorRegistrationThankYouEmail,
   sendDonationSubscriptionReminderEmail,
 };

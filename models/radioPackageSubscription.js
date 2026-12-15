@@ -20,6 +20,11 @@ module.exports = (sequelize, DataTypes) => {
         allowNull: false,
       },
 
+      member_id: {
+        type: DataTypes.STRING(6),
+        allowNull: true,
+      },
+
       radio_package_duration_id: {
         type: DataTypes.INTEGER,
         allowNull: false,
@@ -121,6 +126,12 @@ module.exports = (sequelize, DataTypes) => {
     RadioPackageSubscription.belongsTo(models.RadioSubscriber, {
       foreignKey: "radio_subscriber_id",
       as: "subscriber",
+    });
+
+    RadioPackageSubscription.belongsTo(models.Members, {
+      foreignKey: "member_id",
+      targetKey: "member_id",
+      as: "member",
     });
 
     RadioPackageSubscription.belongsTo(models.RadioPackageDuration, {

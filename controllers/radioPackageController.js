@@ -1,10 +1,10 @@
 const { Op } = require("sequelize");
 const db = require("../models");
 const pagination = require("../utils/pagination");
-const { RadioPackage, RadioPackageDuration, RadioTax, RadioPackageTax } = db;
+const { RadioPackage, RadioPackageDuration, Tax, RadioPackageTax } = db;
 
 const packageTaxInclude = () => ({
-  model: RadioTax,
+  model: Tax,
   as: "taxes",
   through: { attributes: [] },
 });
@@ -71,7 +71,7 @@ const isValidTaxIds = (taxIds) =>
 const hasActiveTaxes = async (taxIds, transaction) => {
   if (taxIds.length === 0) return true;
 
-  const count = await RadioTax.count({
+  const count = await Tax.count({
     where: {
       id: { [Op.in]: taxIds },
       is_active: true,
@@ -140,7 +140,7 @@ exports.createPackage = async (req, res) => {
     if (!(await hasActiveTaxes(tax_ids, transaction))) {
       await transaction.rollback();
       return res.status(400).json({
-        message: "One or more selected radio taxes are missing or inactive",
+        message: "One or more selected taxes are missing or inactive",
       });
     }
 
@@ -166,9 +166,9 @@ exports.createPackage = async (req, res) => {
 
     if (tax_ids.length > 0) {
       await RadioPackageTax.bulkCreate(
-        tax_ids.map((radio_tax_id) => ({
+        tax_ids.map((tax_id) => ({
           radio_package_id: radioPackage.id,
-          radio_tax_id,
+          tax_id,
         })),
         { transaction },
       );
@@ -218,6 +218,7 @@ exports.getAllPackages = async (req, res) => {
     const result = await pagination(RadioPackage, {
       page,
       limit,
+      distinct: true,
       where,
       order: [["display_order", "ASC"]],
       include: [packageTaxInclude(), packageDurationInclude()],
@@ -338,7 +339,7 @@ exports.updatePackage = async (req, res) => {
     ) {
       await transaction.rollback();
       return res.status(400).json({
-        message: "One or more selected radio taxes are missing or inactive",
+        message: "One or more selected taxes are missing or inactive",
       });
     }
 
@@ -379,9 +380,9 @@ exports.updatePackage = async (req, res) => {
 
       if (tax_ids.length > 0) {
         await RadioPackageTax.bulkCreate(
-          tax_ids.map((radio_tax_id) => ({
+          tax_ids.map((tax_id) => ({
             radio_package_id: radioPackage.id,
-            radio_tax_id,
+            tax_id,
           })),
           { transaction },
         );

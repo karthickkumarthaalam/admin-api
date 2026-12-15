@@ -13,12 +13,12 @@ module.exports = (sequelize, DataTypes) => {
         onUpdate: "CASCADE",
         onDelete: "CASCADE",
       },
-      radio_tax_id: {
+      tax_id: {
         type: DataTypes.INTEGER,
         allowNull: false,
         primaryKey: true,
         references: {
-          model: "radio_taxes",
+          model: "taxes",
           key: "id",
         },
         onUpdate: "CASCADE",
@@ -38,8 +38,8 @@ module.exports = (sequelize, DataTypes) => {
       as: "radio_package",
     });
 
-    RadioPackageTax.belongsTo(models.RadioTax, {
-      foreignKey: "radio_tax_id",
+    RadioPackageTax.belongsTo(models.Tax, {
+      foreignKey: "tax_id",
       as: "tax",
     });
   };

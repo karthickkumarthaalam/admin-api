@@ -30,8 +30,6 @@ db.Currency = require("./currency")(sequelize, Sequelize);
 db.Package = require("./package")(sequelize, Sequelize);
 db.CouponPackage = require("./couponPackage")(sequelize, Sequelize);
 db.Members = require("./members")(sequelize, Sequelize);
-db.MemberPackage = require("./memberPackage")(sequelize, Sequelize);
-db.Transaction = require("./transaction")(sequelize, Sequelize);
 db.Banner = require("./banner")(sequelize, Sequelize);
 db.Podcast = require("./podcast")(sequelize, Sequelize);
 db.PodcastComment = require("./podcastComment")(sequelize, Sequelize);
@@ -180,10 +178,12 @@ db.DonationSubscriptionReminder = require("./donationSubscriptionReminder")(
 //Sponsors
 db.Sponsor = require("./sponsor")(sequelize, Sequelize);
 db.SponsorPackage = require("./sponsorPackage")(sequelize, Sequelize);
-db.SponsorTax = require("./sponsorTax")(sequelize, Sequelize);
+db.Tax = require("./tax")(sequelize, Sequelize);
 db.SponsorPackageTax = require("./sponsorPackageTax")(sequelize, Sequelize);
 db.Sponsorship = require("./sponsorship")(sequelize, Sequelize);
 db.SponsorshipPayment = require("./sponsorshipPayment")(sequelize, Sequelize);
+db.Membership = require("./membership")(sequelize, Sequelize);
+db.MembershipPayment = require("./membershipPayment")(sequelize, Sequelize);
 
 db.RadioPackage = require("./radioPackage")(sequelize, Sequelize);
 db.RadioPackageDuration = require("./radioPackageDuration")(
@@ -195,13 +195,16 @@ db.RadioPackageSubscription = require("./radioPackageSubscription")(
   sequelize,
   Sequelize,
 );
-db.RadioPackageSubscriptionPayment = require(
-  "./radioPackageSubscriptionPayment",
-)(sequelize, Sequelize);
-db.RadioTax = require("./radioTax")(sequelize, Sequelize);
+db.RadioPackageSubscriptionPayment =
+  require("./radioPackageSubscriptionPayment")(sequelize, Sequelize);
 db.RadioPackageTax = require("./radioPackageTax")(sequelize, Sequelize);
+db.PackageTax = require("./packageTax")(sequelize, Sequelize);
 db.RadioRateCard = require("./radioRateCard")(sequelize, Sequelize);
 db.RadioRateCardSlot = require("./radioRateCardSlots")(sequelize, Sequelize);
+db.RadioCustomQuoteRequest = require("./radioCustomQuoteRequest")(
+  sequelize,
+  Sequelize,
+);
 
 Object.keys(db).forEach((modelName) => {
   if (db[modelName].associate) {

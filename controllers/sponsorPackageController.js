@@ -1,10 +1,10 @@
 const { Op } = require("sequelize");
 const db = require("../models");
 const pagination = require("../utils/pagination");
-const { SponsorPackage, SponsorPackageTax, SponsorTax } = db;
+const { SponsorPackage, SponsorPackageTax, Tax } = db;
 
 const packageTaxInclude = () => ({
-  model: SponsorTax,
+  model: Tax,
   as: "taxes",
   through: { attributes: [] },
 });
@@ -30,7 +30,7 @@ const isValidTaxIds = (taxIds) =>
 const hasActiveTaxes = async (taxIds, transaction) => {
   if (taxIds.length === 0) return true;
 
-  const count = await SponsorTax.count({
+  const count = await Tax.count({
     where: {
       id: { [Op.in]: taxIds },
       is_active: true,
@@ -101,7 +101,7 @@ exports.createPackage = async (req, res) => {
     if (!(await hasActiveTaxes(tax_ids, transaction))) {
       await transaction.rollback();
       return res.status(400).json({
-        message: "One or more selected sponsor taxes are missing or inactive",
+        message: "One or more selected taxes are missing or inactive",
       });
     }
 
@@ -123,9 +123,9 @@ exports.createPackage = async (req, res) => {
 
     if (tax_ids.length > 0) {
       await SponsorPackageTax.bulkCreate(
-        tax_ids.map((sponsor_tax_id) => ({
+        tax_ids.map((tax_id) => ({
           sponsor_package_id: sponsorPackage.id,
-          sponsor_tax_id,
+          tax_id,
         })),
         { transaction },
       );
@@ -175,6 +175,7 @@ exports.getAllPackages = async (req, res) => {
     const result = await pagination(SponsorPackage, {
       page,
       limit,
+      distinct: true,
       where: whereCondition,
       order: [["display_order", "ASC"]],
       include: [packageTaxInclude()],
@@ -294,7 +295,7 @@ exports.updatePackage = async (req, res) => {
     ) {
       await transaction.rollback();
       return res.status(400).json({
-        message: "One or more selected sponsor taxes are missing or inactive",
+        message: "One or more selected taxes are missing or inactive",
       });
     }
 
@@ -322,9 +323,9 @@ exports.updatePackage = async (req, res) => {
 
       if (tax_ids.length > 0) {
         await SponsorPackageTax.bulkCreate(
-          tax_ids.map((sponsor_tax_id) => ({
+          tax_ids.map((tax_id) => ({
             sponsor_package_id: sponsorPackage.id,
-            sponsor_tax_id,
+            tax_id,
           })),
           { transaction },
         );

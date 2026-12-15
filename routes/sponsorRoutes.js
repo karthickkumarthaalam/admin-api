@@ -34,6 +34,11 @@ router.post(
 
 router.get("/", sponsorController.getAllSponsors);
 
+router.get(
+  "/member/:member_id",
+  sponsorController.getSponsorshipsByMemberId,
+);
+
 router.get("/:id", sponsorController.getSponsorById);
 
 router.patch(

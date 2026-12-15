@@ -61,10 +61,10 @@ module.exports = (sequelize, DataTypes) => {
       as: "durations",
     });
 
-    RadioPackage.belongsToMany(models.RadioTax, {
+    RadioPackage.belongsToMany(models.Tax, {
       through: models.RadioPackageTax,
       foreignKey: "radio_package_id",
-      otherKey: "radio_tax_id",
+      otherKey: "tax_id",
       as: "taxes",
     });
 

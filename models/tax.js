@@ -1,18 +1,16 @@
 module.exports = (sequelize, DataTypes) => {
-  const SponsorTax = sequelize.define(
-    "SponsorTax",
+  const Tax = sequelize.define(
+    "Tax",
     {
       id: {
         type: DataTypes.INTEGER,
         autoIncrement: true,
         primaryKey: true,
       },
-
       tax_name: {
         type: DataTypes.STRING,
         allowNull: false,
       },
-
       tax_percentage: {
         type: DataTypes.DECIMAL(5, 2),
         allowNull: false,
@@ -21,7 +19,6 @@ module.exports = (sequelize, DataTypes) => {
           max: 100,
         },
       },
-
       is_active: {
         type: DataTypes.BOOLEAN,
         allowNull: false,
@@ -29,25 +26,32 @@ module.exports = (sequelize, DataTypes) => {
       },
     },
     {
-      tableName: "sponsor_taxes",
+      tableName: "taxes",
       timestamps: true,
       underscored: true,
     },
   );
 
-  SponsorTax.associate = (models) => {
-    SponsorTax.belongsToMany(models.SponsorPackage, {
+  Tax.associate = (models) => {
+    Tax.belongsToMany(models.Package, {
+      through: models.PackageTax,
+      foreignKey: "tax_id",
+      otherKey: "package_id",
+      as: "packages",
+    });
+    Tax.belongsToMany(models.SponsorPackage, {
       through: models.SponsorPackageTax,
-      foreignKey: "sponsor_tax_id",
+      foreignKey: "tax_id",
       otherKey: "sponsor_package_id",
       as: "sponsor_packages",
     });
-
-    SponsorTax.hasMany(models.SponsorPackageTax, {
-      foreignKey: "sponsor_tax_id",
-      as: "package_tax_mappings",
+    Tax.belongsToMany(models.RadioPackage, {
+      through: models.RadioPackageTax,
+      foreignKey: "tax_id",
+      otherKey: "radio_package_id",
+      as: "radio_packages",
     });
   };
 
-  return SponsorTax;
+  return Tax;
 };
