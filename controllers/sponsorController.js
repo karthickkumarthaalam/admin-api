@@ -554,14 +554,9 @@ exports.getSponsorshipsByMemberId = async (req, res) => {
       return res.status(404).json({ message: "Member not found" });
     }
 
-    const sponsorships = await Sponsorship.findAll({
-      where: { member_id: memberId },
+    const sponsorship = await Sponsorship.findOne({
+      where: { member_id: memberId, status: "active" },
       include: [
-        {
-          model: Members,
-          as: "member",
-          attributes: ["id", "member_id", "name", "email", "phone"],
-        },
         { model: Sponsor, as: "sponsor" },
         {
           model: SponsorPackage,
@@ -579,8 +574,8 @@ exports.getSponsorshipsByMemberId = async (req, res) => {
     });
 
     return res.status(200).json({
-      message: "Member sponsorships fetched successfully",
-      data: sponsorships,
+      message: "Member sponsorship fetched successfully",
+      data: sponsorship,
     });
   } catch (error) {
     console.error("Get Member Sponsorships Error:", error);

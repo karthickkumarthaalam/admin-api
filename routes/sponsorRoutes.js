@@ -21,6 +21,12 @@ router.post(
   sponsorController.createMemberSponsorship,
 );
 
+router.get(
+  "/member/:member_id",
+  verifyToken,
+  sponsorController.getSponsorshipsByMemberId,
+);
+
 router.use(authenticateToken);
 
 router.post(
@@ -33,11 +39,6 @@ router.post(
 );
 
 router.get("/", sponsorController.getAllSponsors);
-
-router.get(
-  "/member/:member_id",
-  sponsorController.getSponsorshipsByMemberId,
-);
 
 router.get("/:id", sponsorController.getSponsorById);
 

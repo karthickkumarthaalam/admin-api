@@ -9,6 +9,7 @@ const {
   RadioPackageSubscriptionPayment,
   RadioPackageDuration,
   RadioPackage,
+  Tax,
 } = db;
 
 const subscriberSubscriptionsInclude = () => ({
@@ -228,14 +229,9 @@ exports.getRadioSubscriberByMemberId = async (req, res) => {
       return res.status(404).json({ message: "Member not found" });
     }
 
-    const subscriptions = await RadioPackageSubscription.findAll({
+    const subscription = await RadioPackageSubscription.findOne({
       where: { member_id: memberId },
       include: [
-        {
-          model: Members,
-          as: "member",
-          attributes: ["id", "member_id", "name", "email", "phone"],
-        },
         {
           model: RadioSubscriber,
           as: "subscriber",
@@ -243,11 +239,13 @@ exports.getRadioSubscriberByMemberId = async (req, res) => {
         {
           model: RadioPackageDuration,
           as: "duration",
+          attributes: ["id", "title", "price"],
           include: [
             {
               model: RadioPackage,
               as: "radio_package",
               attributes: ["id", "title", "currency"],
+              include: [{ model: Tax, as: "taxes" }],
             },
           ],
         },
@@ -262,13 +260,13 @@ exports.getRadioSubscriberByMemberId = async (req, res) => {
     });
 
     return res.status(200).json({
-      message: "Member radio subscriptions fetched successfully",
-      data: subscriptions,
+      message: "radio subscription fetched successfully",
+      data: subscription,
     });
   } catch (error) {
-    console.error("Get Member Radio Subscriptions Error:", error);
+    console.error("Get Radio Subscription Error:", error);
     return res.status(500).json({
-      message: "Failed to fetch member radio subscriptions",
+      message: "Failed to fetch  radio subscription",
       error: error.message,
     });
   }

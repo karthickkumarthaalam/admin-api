@@ -173,57 +173,6 @@ exports.createSponsorship = async (req, res) => {
   }
 };
 
-exports.getSponsorshipsByMemberId = async (req, res) => {
-  try {
-    const memberId = req.params.member_id?.trim();
-
-    if (!memberId || memberId.length > 6) {
-      return res.status(400).json({
-        message: "A valid member ID is required",
-      });
-    }
-
-    const member = await Members.findOne({
-      where: { id: req.user.id, member_id: memberId },
-      attributes: ["member_id"],
-    });
-
-    if (!member) {
-      return res.status(403).json({
-        message: "You can only view sponsorships for your own member account",
-      });
-    }
-
-    const sponsorships = await Sponsorship.findAll({
-      where: { member_id: memberId },
-      include: [
-        {
-          model: SponsorPackage,
-          as: "sponsor_package",
-        },
-        {
-          model: SponsorshipPayment,
-          as: "payments",
-          separate: true,
-          order: [["paid_at", "DESC"]],
-        },
-      ],
-      order: [["created_at", "DESC"]],
-    });
-
-    return res.status(200).json({
-      message: "Member sponsorships fetched successfully",
-      data: sponsorships,
-    });
-  } catch (error) {
-    console.error("Get Member Sponsorships Error:", error);
-    return res.status(500).json({
-      message: "Failed to fetch member sponsorships",
-      error: error.message,
-    });
-  }
-};
-
 exports.addSponsorshipPayment = async (req, res) => {
   const amountPaid = toMinorUnits(req.body.amount);
   const paidAt = req.body.paid_at ? new Date(req.body.paid_at) : new Date();

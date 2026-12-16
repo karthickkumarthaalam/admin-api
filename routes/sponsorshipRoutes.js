@@ -4,16 +4,7 @@ const router = express.Router();
 
 const sponsorshipController = require("../controllers/sponsorshipController");
 
-const {
-  authenticateToken,
-  verifyToken,
-} = require("../middlewares/authMiddleware");
-
-router.get(
-  "/member/:member_id",
-  verifyToken,
-  sponsorshipController.getSponsorshipsByMemberId,
-);
+const { authenticateToken } = require("../middlewares/authMiddleware");
 
 router.post(
   "/:id/payments",

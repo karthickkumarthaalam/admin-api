@@ -3,7 +3,7 @@ const db = require("../models");
 const pagination = require("../utils/pagination");
 const { sendMembershipPaymentLinkEmail } = require("../utils/sendEmail");
 
-const { Currency, Members, Membership, MembershipPayment, Package } = db;
+const { Currency, Members, Membership, MembershipPayment, Package, Tax } = db;
 const MEMBERSHIP_PAYMENT_URL = "https://thaalam.ch";
 
 const toMinorUnits = (value) => {
@@ -46,7 +46,13 @@ const membershipIncludes = () => [
   {
     model: Package,
     as: "package",
-    include: [{ model: Currency, as: "currency" }],
+    include: [
+      { model: Currency, as: "currency" },
+      {
+        model: Tax,
+        as: "taxes",
+      },
+    ],
   },
   {
     model: MembershipPayment,
@@ -55,6 +61,18 @@ const membershipIncludes = () => [
     order: [["paid_at", "DESC"]],
   },
 ];
+
+const ensureMemberHasNoMembership = async (member, transaction) => {
+  const existingMembership = await Membership.findOne({
+    where: { member_id: member.member_id },
+    transaction,
+  });
+  if (existingMembership) {
+    const error = new Error("Member already has a membership");
+    error.status = 409;
+    throw error;
+  }
+};
 
 const createMembership = async ({
   member,
@@ -94,11 +112,7 @@ const createMembership = async ({
   const amount = Number(
     duration === "year" ? packageItem.yearly_price : packageItem.price,
   );
-  if (
-    !Number.isFinite(amount) ||
-    amount <= 0 ||
-    !packageItem.currency?.code
-  ) {
+  if (!Number.isFinite(amount) || amount <= 0 || !packageItem.currency?.code) {
     const error = new Error(
       "The selected package does not have a valid price and currency.",
     );
@@ -128,9 +142,7 @@ const createMembership = async ({
     throw error;
   }
 
-  const startDate = startDateValue
-    ? new Date(startDateValue)
-    : new Date();
+  const startDate = startDateValue ? new Date(startDateValue) : new Date();
   if (Number.isNaN(startDate.getTime())) {
     const error = new Error("A valid membership start date is required");
     error.status = 400;
@@ -154,10 +166,7 @@ const createMembership = async ({
       duration,
       amount: (amountInMinorUnits / 100).toFixed(2),
       amount_paid: (paidInMinorUnits / 100).toFixed(2),
-      payment_status: getPaymentStatus(
-        paidInMinorUnits,
-        amountInMinorUnits,
-      ),
+      payment_status: getPaymentStatus(paidInMinorUnits, amountInMinorUnits),
       currency: packageItem.currency.code.toUpperCase(),
       start_date: startDate.toISOString().slice(0, 10),
       end_date: endDate.toISOString().slice(0, 10),
@@ -217,6 +226,7 @@ exports.createMemberMembership = async (req, res) => {
         error.status = 404;
         throw error;
       }
+      await ensureMemberHasNoMembership(member, transaction);
 
       return createMembership({
         member,
@@ -240,7 +250,8 @@ exports.createMemberMembership = async (req, res) => {
     });
   } catch (error) {
     if (transaction && !transaction.finished) await transaction.rollback();
-    if (error.status) return res.status(error.status).json({ message: error.message });
+    if (error.status)
+      return res.status(error.status).json({ message: error.message });
     console.error("Create Member Membership Error:", error);
     return res.status(500).json({
       message: "Failed to submit membership request",
@@ -270,11 +281,13 @@ exports.createMembership = async (req, res) => {
     const member = await Members.findOne({
       where: { member_id: req.params.member_id },
       transaction,
+      lock: transaction.LOCK.UPDATE,
     });
     if (!member) {
       await transaction.rollback();
       return res.status(404).json({ message: "Member not found" });
     }
+    await ensureMemberHasNoMembership(member, transaction);
 
     const result = await createMembership({
       member,
@@ -298,7 +311,8 @@ exports.createMembership = async (req, res) => {
     });
   } catch (error) {
     if (transaction && !transaction.finished) await transaction.rollback();
-    if (error.status) return res.status(error.status).json({ message: error.message });
+    if (error.status)
+      return res.status(error.status).json({ message: error.message });
     console.error("Create Membership Error:", error);
     return res.status(500).json({
       message: "Failed to create membership",
@@ -310,7 +324,10 @@ exports.createMembership = async (req, res) => {
 exports.getAllMemberships = async (req, res) => {
   try {
     const page = Math.max(parseInt(req.query.page, 10) || 1, 1);
-    const limit = Math.min(Math.max(parseInt(req.query.limit, 10) || 20, 1), 100);
+    const limit = Math.min(
+      Math.max(parseInt(req.query.limit, 10) || 20, 1),
+      100,
+    );
     const where = {};
 
     if (req.query.status) where.status = req.query.status;
@@ -367,14 +384,16 @@ exports.getMembershipsByMemberId = async (req, res) => {
       });
     }
 
-    const memberships = await Membership.findAll({
-      where: { member_id: member.member_id },
-      include: membershipIncludes().filter((include) => include.as !== "member"),
+    const membership = await Membership.findOne({
+      where: { member_id: member.member_id, status: "active" },
+      include: membershipIncludes().filter(
+        (include) => include.as !== "member",
+      ),
       order: [["created_at", "DESC"]],
     });
     return res.status(200).json({
       message: "Member memberships fetched successfully",
-      data: memberships,
+      data: membership,
     });
   } catch (error) {
     console.error("Get Member Memberships Error:", error);
@@ -394,8 +413,7 @@ exports.addMembershipPayment = async (req, res) => {
     amountPaid <= 0 ||
     !isValidDate(body.paid_at) ||
     Number.isNaN(paidAt.getTime()) ||
-    (body.payment_method != null &&
-      typeof body.payment_method !== "string") ||
+    (body.payment_method != null && typeof body.payment_method !== "string") ||
     (body.reference != null && typeof body.reference !== "string")
   ) {
     return res.status(400).json({ message: "Invalid membership payment" });
@@ -463,7 +481,9 @@ exports.addMembershipPayment = async (req, res) => {
 exports.sendMembershipPaymentLink = async (req, res) => {
   const amount = toMinorUnits((req.body || {}).amount);
   if (amount === null || amount <= 0) {
-    return res.status(400).json({ message: "A valid payment amount is required" });
+    return res
+      .status(400)
+      .json({ message: "A valid payment amount is required" });
   }
 
   try {
@@ -476,7 +496,9 @@ exports.sendMembershipPaymentLink = async (req, res) => {
       return res.status(404).json({ message: "Membership not found" });
     }
     if (!membership.member) {
-      return res.status(400).json({ message: "A member must be associated with this membership" });
+      return res
+        .status(400)
+        .json({ message: "A member must be associated with this membership" });
     }
 
     const totalAmount = getMembershipTotal(membership);
@@ -525,7 +547,9 @@ exports.sendMembershipPaymentLink = async (req, res) => {
 exports.updateNegotiatedAmount = async (req, res) => {
   const negotiatedAmount = toMinorUnits((req.body || {}).negotiated_amount);
   if (negotiatedAmount === null || negotiatedAmount < 0) {
-    return res.status(400).json({ message: "A valid negotiated amount is required" });
+    return res
+      .status(400)
+      .json({ message: "A valid negotiated amount is required" });
   }
 
   let transaction;
@@ -544,7 +568,8 @@ exports.updateNegotiatedAmount = async (req, res) => {
     if (amountPaid === null || negotiatedAmount < amountPaid) {
       await transaction.rollback();
       return res.status(400).json({
-        message: "Negotiated amount cannot be less than the amount already paid",
+        message:
+          "Negotiated amount cannot be less than the amount already paid",
       });
     }
 
@@ -579,7 +604,9 @@ exports.updateMembershipStatus = async (req, res) => {
       return res.status(404).json({ message: "Membership not found" });
     }
     if (membership.status === "cancelled") {
-      return res.status(400).json({ message: "Cancelled membership cannot be changed" });
+      return res
+        .status(400)
+        .json({ message: "Cancelled membership cannot be changed" });
     }
 
     membership.status = status;
@@ -604,7 +631,9 @@ exports.cancelMembership = async (req, res) => {
       return res.status(404).json({ message: "Membership not found" });
     }
     if (membership.status === "cancelled") {
-      return res.status(400).json({ message: "Membership is already cancelled" });
+      return res
+        .status(400)
+        .json({ message: "Membership is already cancelled" });
     }
 
     membership.status = "cancelled";
