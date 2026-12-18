@@ -98,6 +98,7 @@ router.use("/event-amenity", require("./eventAmenityRoutes"));
 router.use("/event-crew", require("./eventCrewMemberRoutes"));
 router.use("/event-enquiries", require("./eventEnquiryRoutes"));
 router.use("/event-contact-details", require("./eventContactDetailsRoutes"));
+router.use("/event-faqs", require("./eventFaqRoutes"));
 
 // Notifications
 router.use("/notifications", require("./notificationRoutes"));

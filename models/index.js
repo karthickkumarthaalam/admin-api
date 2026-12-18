@@ -106,6 +106,7 @@ db.EventCrewMember = require("./eventCrewMembers")(sequelize, Sequelize);
 db.EventAmenity = require("./eventAmenity")(sequelize, Sequelize);
 db.EventEnquiry = require("./eventEnquiry")(sequelize, Sequelize);
 db.EventContactDetails = require("./eventContactdetails")(sequelize, Sequelize);
+db.EventFaq = require("./eventFaq")(sequelize, Sequelize);
 
 //Blogs tables
 db.Blogs = require("./blogs")(sequelize, Sequelize);

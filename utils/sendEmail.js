@@ -1,20 +1,7 @@
-const nodemailer = require("nodemailer");
 const crypto = require("crypto");
 const path = require("path");
+const fs = require("fs").promises;
 require("dotenv").config();
-
-const transporter = nodemailer.createTransport({
-  host: "smtp.zeptomail.in",
-  port: 587,
-  secure: false,
-  auth: {
-    user: "emailapikey",
-    pass: process.env.ZEPTO_API_KEY,
-  },
-  tls: {
-    rejectUnauthorized: false,
-  },
-});
 
 const sendEmail = async ({
   toEmail,
@@ -23,18 +10,124 @@ const sendEmail = async ({
   attachments = [],
 }) => {
   try {
-    const mailOptions = {
-      from: '"Thaalam Media" <noreply@thaalam.ch>',
-      to: toEmail,
+    const apiUrl = process.env.ZEPTO_API_URL;
+    const token = process.env.ZEPTO_SEND_MAIL_TOKEN;
+
+    if (!apiUrl || !token) {
+      throw new Error("ZeptoMail API URL or API token is missing");
+    }
+
+    const authorization = token.startsWith("Zoho-enczapikey ")
+      ? token
+      : `Zoho-enczapikey ${token}`;
+
+    const normalAttachments = [];
+    const inlineImages = [];
+
+    for (const attachment of attachments) {
+      let fileBuffer;
+
+      if (attachment.path) {
+        fileBuffer = await fs.readFile(attachment.path);
+      } else if (attachment.content !== undefined) {
+        fileBuffer = Buffer.isBuffer(attachment.content)
+          ? attachment.content
+          : Buffer.from(
+              attachment.content,
+              attachment.encoding === "base64" ? "base64" : "utf8",
+            );
+      } else {
+        throw new Error(
+          `Attachment ${attachment.filename || ""} has no path or content`,
+        );
+      }
+
+      const fileName =
+        attachment.filename ||
+        (attachment.path ? path.basename(attachment.path) : "attachment");
+
+      const mimeType = attachment.contentType || "application/octet-stream";
+
+      const fileData = {
+        name: fileName,
+        mime_type: mimeType,
+        content: fileBuffer.toString("base64"),
+      };
+
+      if (attachment.cid) {
+        inlineImages.push({
+          ...fileData,
+          cid: attachment.cid,
+        });
+      } else {
+        normalAttachments.push(fileData);
+      }
+    }
+
+    const payload = {
+      from: {
+        address: process.env.ZEPTO_FROM_EMAIL,
+        name: process.env.ZEPTO_FROM_NAME || "Thaalam Media",
+      },
+      to: [
+        {
+          email_address: {
+            address: toEmail,
+          },
+        },
+      ],
       subject,
-      html: htmlContent,
-      attachments,
+      htmlbody: htmlContent,
     };
-    const info = await transporter.sendMail(mailOptions);
-    return info;
+
+    if (normalAttachments.length > 0) {
+      payload.attachments = normalAttachments;
+    }
+
+    if (inlineImages.length > 0) {
+      payload.inline_images = inlineImages;
+    }
+
+    // Optional: only configure this if you have a verified bounce address.
+    if (process.env.ZEPTO_BOUNCE_ADDRESS) {
+      payload.bounce_address = process.env.ZEPTO_BOUNCE_ADDRESS;
+    }
+
+    const response = await fetch(apiUrl, {
+      method: "POST",
+      headers: {
+        Accept: "application/json",
+        "Content-Type": "application/json",
+        Authorization: authorization,
+      },
+      body: JSON.stringify(payload),
+    });
+
+    const responseText = await response.text();
+
+    let result;
+
+    try {
+      result = responseText ? JSON.parse(responseText) : {};
+    } catch {
+      result = { message: responseText };
+    }
+
+    if (!response.ok) {
+      console.error("Zoho CPaaS API error:", {
+        status: response.status,
+        response: result,
+      });
+
+      throw new Error(
+        result.message || `Email API failed with status ${response.status}`,
+      );
+    }
+
+    return result;
   } catch (error) {
-    console.error("ZeptoMail sending error:", error);
-    throw new Error("Failed to send email via ZeptoMail");
+    console.error("Zoho CPaaS email sending error:", error);
+    throw new Error(`Failed to send email: ${error.message}`);
   }
 };
 

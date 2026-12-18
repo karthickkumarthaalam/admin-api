@@ -131,6 +131,11 @@ module.exports = (sequelize, DataTypes) => {
       foreignKey: "event_id",
       as: "contacts",
     });
+
+    Event.hasMany(models.EventFaq, {
+      foreignKey: "event_id",
+      as: "faqs",
+    });
   };
 
   return Event;
