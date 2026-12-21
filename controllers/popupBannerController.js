@@ -1,36 +1,67 @@
-const fs = require("fs");
-const path = require("path");
 const db = require("../models");
 const { PopupBanner } = db;
-
-const deleteFileIfExists = (filePath) => {
-    if (filePath && fs.existsSync(filePath)) {
-        fs.unlinkSync(filePath);
-    }
-};
+const {
+    uploadBannerImage,
+    deleteStoredBannerImage,
+    cleanupBannerUploads,
+    rollbackBannerUploads,
+} = require("../services/bannerImageStorage");
+const REMOTE_FOLDER = "popupBanner";
 
 exports.createOrUpdateBanner = async (req, res) => {
+    const files = req.files || {};
+    const uploadedImages = [];
+    let saved = false;
+
     try {
         const { language, status } = req.body;
-        const websiteImage = req.files["website_image"] ? req.files["website_image"][0].path : null;
-        const mobileImage = req.files["mobile_image"] ? req.files["mobile_image"][0].path : null;
+        const websiteFile = files["website_image"]?.[0];
+        const mobileFile = files["mobile_image"]?.[0];
 
         const parsedLanguage = language ? JSON.parse(language) : ["All"];
 
         let popupBanner = await PopupBanner.findOne();
+        const oldWebsiteImage = popupBanner?.website_image;
+        const oldMobileImage = popupBanner?.mobile_image;
+
+        if (!popupBanner && !websiteFile && !mobileFile) {
+            return res.status(400).json({
+                status: "error",
+                message: "At least one image (website or mobile) is required.",
+            });
+        }
+
+        const websiteImage = websiteFile
+            ? await uploadBannerImage(websiteFile, REMOTE_FOLDER)
+            : null;
+        if (websiteImage) uploadedImages.push(websiteImage);
+        const mobileImage = mobileFile
+            ? await uploadBannerImage(mobileFile, REMOTE_FOLDER)
+            : null;
+        if (mobileImage) uploadedImages.push(mobileImage);
 
         if (popupBanner) {
-            if (websiteImage) {
-                deleteFileIfExists(popupBanner.website_image);
-                popupBanner.website_image = websiteImage;
-            }
-            if (mobileImage) {
-                deleteFileIfExists(popupBanner.mobile_image);
-                popupBanner.mobile_image = mobileImage;
-            }
+            if (websiteImage) popupBanner.website_image = websiteImage;
+            if (mobileImage) popupBanner.mobile_image = mobileImage;
             popupBanner.language = parsedLanguage;
 
             await popupBanner.save();
+            saved = true;
+
+            if (websiteImage && oldWebsiteImage) {
+                try {
+                    await deleteStoredBannerImage(oldWebsiteImage, REMOTE_FOLDER);
+                } catch (error) {
+                    console.warn("Failed to delete previous popup website banner:", error.message);
+                }
+            }
+            if (mobileImage && oldMobileImage) {
+                try {
+                    await deleteStoredBannerImage(oldMobileImage, REMOTE_FOLDER);
+                } catch (error) {
+                    console.warn("Failed to delete previous popup mobile banner:", error.message);
+                }
+            }
 
             return res.status(200).json({
                 status: "success",
@@ -38,19 +69,13 @@ exports.createOrUpdateBanner = async (req, res) => {
                 popupBanner,
             });
         } else {
-            if (!websiteImage && !mobileImage) {
-                return res.status(400).json({
-                    status: "error",
-                    message: "At least one image (website or mobile) is required.",
-                });
-            }
-
             popupBanner = await PopupBanner.create({
                 website_image: websiteImage,
                 mobile_image: mobileImage,
                 status: status || "active",
                 language: parsedLanguage,
             });
+            saved = true;
 
             return res.status(201).json({
                 status: "success",
@@ -64,6 +89,9 @@ exports.createOrUpdateBanner = async (req, res) => {
             message: "Failed to create or update popup banner.",
             error: error.message,
         });
+    } finally {
+        await cleanupBannerUploads(files);
+        if (!saved) await rollbackBannerUploads(uploadedImages, REMOTE_FOLDER);
     }
 };
 
@@ -77,10 +105,16 @@ exports.deleteBanner = async (req, res) => {
             return res.status(404).json({ status: "error", message: "Banner not found." });
         }
 
-        deleteFileIfExists(popupBanner.website_image);
-        deleteFileIfExists(popupBanner.mobile_image);
-
         await popupBanner.destroy();
+
+        for (const image of [popupBanner.website_image, popupBanner.mobile_image]) {
+            if (!image) continue;
+            try {
+                await deleteStoredBannerImage(image, REMOTE_FOLDER);
+            } catch (error) {
+                console.warn("Failed to delete popup banner image:", error.message);
+            }
+        }
 
         return res.status(200).json({
             status: "success",

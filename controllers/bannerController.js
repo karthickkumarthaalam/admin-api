@@ -1,11 +1,21 @@
-const fs = require('fs');
 const db = require("../models");
 const pagination = require("../utils/pagination");
 const { Op, literal } = require("sequelize");
+const {
+    uploadBannerImage,
+    deleteStoredBannerImage,
+    cleanupBannerUploads,
+    rollbackBannerUploads,
+} = require("../services/bannerImageStorage");
 
 const { Banner } = db;
+const REMOTE_FOLDER = "banners";
 
 exports.createBanner = async (req, res) => {
+    const files = req.files || {};
+    const uploadedImages = [];
+    let saved = false;
+
     try {
 
         const { banner_name, status, language } = req.body;
@@ -17,10 +27,10 @@ exports.createBanner = async (req, res) => {
             });
         }
 
-        const websiteImage = req.files["website_image"] ? req.files["website_image"][0].path : null;
-        const mobileImage = req.files["mobile_image"] ? req.files["mobile_image"][0].path : null;
+        const websiteFile = files["website_image"]?.[0];
+        const mobileFile = files["mobile_image"]?.[0];
 
-        if (!websiteImage && !mobileImage) {
+        if (!websiteFile && !mobileFile) {
             return res.status(400).json({
                 status: "error",
                 message: "At least one image (website or mobile) is required"
@@ -28,6 +38,14 @@ exports.createBanner = async (req, res) => {
         }
 
         const parsedLanguage = language ? JSON.parse(language) : ["All"];
+        const websiteImage = websiteFile
+            ? await uploadBannerImage(websiteFile, REMOTE_FOLDER)
+            : null;
+        if (websiteImage) uploadedImages.push(websiteImage);
+        const mobileImage = mobileFile
+            ? await uploadBannerImage(mobileFile, REMOTE_FOLDER)
+            : null;
+        if (mobileImage) uploadedImages.push(mobileImage);
 
         const banner = await Banner.create({
             banner_name,
@@ -37,8 +55,9 @@ exports.createBanner = async (req, res) => {
             language: parsedLanguage
         });
 
+        saved = true;
 
-        res.status(200).json({
+        return res.status(200).json({
             status: "success",
             message: "Banner created successfully",
             banner
@@ -51,6 +70,9 @@ exports.createBanner = async (req, res) => {
             message: "Failed to create banner",
             error: error.message
         });
+    } finally {
+        await cleanupBannerUploads(files);
+        if (!saved) await rollbackBannerUploads(uploadedImages, REMOTE_FOLDER);
     }
 };
 
@@ -137,6 +159,10 @@ exports.updateBannerStatus = async (req, res) => {
 
 
 exports.updateBanner = async (req, res) => {
+    const files = req.files || {};
+    const uploadedImages = [];
+    let saved = false;
+
     try {
         const { id } = req.params;
         const { banner_name, status, language } = req.body;
@@ -155,16 +181,19 @@ exports.updateBanner = async (req, res) => {
             }
         }
 
-        const websiteImage = req.files["website_image"] ? req.files["website_image"][0].path : null;
-        const mobileImage = req.files["mobile_image"] ? req.files["mobile_image"][0].path : null;
+        const websiteFile = files["website_image"]?.[0];
+        const mobileFile = files["mobile_image"]?.[0];
+        const oldWebsiteImage = banner.website_image;
+        const oldMobileImage = banner.mobile_image;
 
-        if (websiteImage && banner.website_image) {
-            fs.unlinkSync(banner.website_image);
-        }
-
-        if (mobileImage && banner.mobile_image) {
-            fs.unlinkSync(banner.mobile_image);
-        }
+        const websiteImage = websiteFile
+            ? await uploadBannerImage(websiteFile, REMOTE_FOLDER)
+            : null;
+        if (websiteImage) uploadedImages.push(websiteImage);
+        const mobileImage = mobileFile
+            ? await uploadBannerImage(mobileFile, REMOTE_FOLDER)
+            : null;
+        if (mobileImage) uploadedImages.push(mobileImage);
 
         // Update banner fields
         banner.banner_name = banner_name || banner.banner_name;
@@ -174,6 +203,22 @@ exports.updateBanner = async (req, res) => {
         if (mobileImage) banner.mobile_image = mobileImage;
 
         await banner.save();
+        saved = true;
+
+        if (websiteImage && oldWebsiteImage) {
+            try {
+                await deleteStoredBannerImage(oldWebsiteImage, REMOTE_FOLDER);
+            } catch (error) {
+                console.warn("Failed to delete previous website banner:", error.message);
+            }
+        }
+        if (mobileImage && oldMobileImage) {
+            try {
+                await deleteStoredBannerImage(oldMobileImage, REMOTE_FOLDER);
+            } catch (error) {
+                console.warn("Failed to delete previous mobile banner:", error.message);
+            }
+        }
 
         return res.status(200).json({
             status: "success",
@@ -187,6 +232,9 @@ exports.updateBanner = async (req, res) => {
             message: "Failed to update banner.",
             error: error.message
         });
+    } finally {
+        await cleanupBannerUploads(files);
+        if (!saved) await rollbackBannerUploads(uploadedImages, REMOTE_FOLDER);
     }
 
 };
@@ -201,23 +249,23 @@ exports.deleteBanner = async (req, res) => {
             return res.status(404).json({ status: "error", message: "Banner not found." });
         }
 
-        if (banner.website_image && fs.existsSync(banner.website_image)) {
-            try {
-                fs.unlinkSync(banner.website_image);
-            } catch (err) {
-                console.warn("Failed to delete website image:", err.message);
-            }
-        }
-
-        if (banner.mobile_image && fs.existsSync(banner.mobile_image)) {
-            try {
-                fs.unlinkSync(banner.mobile_image);
-            } catch (err) {
-                console.warn("Failed to delete mobile image:", err.message);
-            }
-        }
-
         await banner.destroy();
+
+        if (banner.website_image) {
+            try {
+                await deleteStoredBannerImage(banner.website_image, REMOTE_FOLDER);
+            } catch (err) {
+                console.warn("Failed to delete website banner:", err.message);
+            }
+        }
+
+        if (banner.mobile_image) {
+            try {
+                await deleteStoredBannerImage(banner.mobile_image, REMOTE_FOLDER);
+            } catch (err) {
+                console.warn("Failed to delete mobile banner:", err.message);
+            }
+        }
 
         return res.status(200).json({
             status: "success",
