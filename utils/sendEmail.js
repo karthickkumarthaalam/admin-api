@@ -421,7 +421,7 @@ const sendPodcastCreatorEmail = async (toEmail, toName) => {
 
 const creatorCredentialSharing = async (toName, toEmail, password) => {
   const htmlContent = emailLayout(`
-    <h2 style="margin:0 0 16px 0;color:#cc0000;">🎙 Podcast Creator Access Approved</h2>
+    <h2 style="margin:0 0 16px 0;">Podcast Creator Access Approved</h2>
     <p>Hello <strong>${toName}</strong>,</p>
     <p>Congratulations! Your Podcast Creator profile is verified and approved by Thaalam.</p>
     <p>You can now log in to your <strong>Podcast Publishing Dashboard</strong> using these credentials:</p>
@@ -429,6 +429,9 @@ const creatorCredentialSharing = async (toName, toEmail, password) => {
       <p style="margin:0 0 8px 0;"><strong>Email:</strong> ${toEmail}</p>
       <p style="margin:0;"><strong>Temporary Password:</strong> ${password}</p>
     </div>
+    <p style="margin:20px 0;">
+      <a href="https://thaalam.ch/PODCAST-CREATOR/" style="display:inline-block;padding:12px 24px;background-color:#cc0000;color:#ffffff;border-radius:4px;text-decoration:none;font-weight:bold;">Open Podcast Creator Portal</a>
+    </p>
     <p>This account is authorization-controlled. Any podcasts you publish will go to admin review before it becomes public on the main podcast page.</p>
     <p>Please change your password after your first login (optional but recommended).</p>
     <p style="margin-top:24px;">Warm Regards,<br/><strong>Thaalam Media</strong></p>
